@@ -8,6 +8,7 @@ const {
   dialog,
   Tray,
   Menu,
+  nativeTheme,
 } = require("electron");
 const {
   PetState,
@@ -76,7 +77,18 @@ const petState = new PetState((state) => {
   bus.emit("pet.changed", structuredClone(state));
   if (host && store) publish();
 });
-let petTick, positionTimer;
+const { travelStep } = require("../../packages/core-services/pet-travel.cjs");
+let petTick, positionTimer, travelTick;
+let travel = { direction: -1, phase: "idle" };
+let travelBlocked = false,
+  travelMode,
+  travelX,
+  travelAt = 0,
+  edgeUntil = 0;
+function resetTravel() {
+  travelMode = undefined;
+  travel = { ...travel, phase: "idle" };
+}
 const presence = new PresenceCycle((input) => host.evaluate("autonomy", input));
 
 const html = (name) => path.join(__dirname, "renderer", name + ".html");
@@ -97,6 +109,7 @@ function snapshot() {
     modules: host.list(),
     bubble: petState.get().text,
     petState: petState.get(),
+    petTravel: travel,
     petMotion: presence.manual ? presence.mode : "auto",
     petVisible: !!pet && !pet.isDestroyed() && pet.isVisible(),
     rule: checkAction(store.state, { action: "soft_nudge", confidence: 1 }),
@@ -277,6 +290,54 @@ async function start() {
     ])
       screen.off(event, repairPosition);
   });
+  travelTick = setInterval(() => {
+    const now = Date.now();
+    const state = petState.get();
+    const enabled =
+      pet &&
+      !pet.isDestroyed() &&
+      pet.isVisible() &&
+      state.active &&
+      !travelBlocked &&
+      !nativeTheme.prefersReducedMotion &&
+      host.list().some((m) => m.id === "autonomy" && m.status === "running");
+    const mode = enabled ? state.mode : "idle";
+    if (mode !== travelMode) {
+      travelMode = mode;
+      travel = { ...travel, phase: mode === "run" ? "running" : "idle" };
+      if (mode === "run") {
+        const b = pet.getBounds(),
+          a = screen.getDisplayMatching(b).workArea;
+        if (b.x <= a.x + 90) travel.direction = 1;
+        else if (b.x >= a.x + a.width - b.width - 90) travel.direction = -1;
+        travelX = b.x;
+      }
+      publish();
+    }
+    const seconds = travelAt ? (now - travelAt) / 1000 : 0;
+    travelAt = now;
+    if (travel.phase === "braking" && now >= edgeUntil) {
+      travel = { ...travel, phase: "stopped" };
+      publish();
+    }
+    if (mode !== "run" || travel.phase !== "running") return;
+    const bounds = pet.getBounds();
+    if (Math.abs(bounds.x - Math.round(travelX)) > 1) travelX = bounds.x;
+    const next = travelStep(
+      travelX,
+      travel.direction,
+      screen.getDisplayMatching(bounds).workArea,
+      bounds.width,
+      seconds,
+    );
+    travelX = next.x;
+    pet.setPosition(Math.round(next.x), bounds.y);
+    if (next.stopped) {
+      travel = { ...travel, phase: "braking" };
+      edgeUntil = now + 650;
+      publish();
+    }
+  }, 30);
   petTick = setInterval(() => {
     const active = host
       .list()
@@ -317,10 +378,12 @@ async function start() {
   background.start();
   pet.on("hide", () => {
     presence.reset();
+    resetTravel();
     petState.set("idle");
   });
   const pausePresence = () => {
     presence.reset();
+    resetTravel();
     petState.set("idle");
   };
   powerMonitor.on("suspend", pausePresence);
@@ -372,6 +435,11 @@ async function start() {
                 .some((m) => m.id === "pet-presence" && m.status === "running"),
             );
             break;
+          case "pet-motion-blocked":
+            if (sender !== pet || typeof payload !== "boolean")
+              throw Error("动作参数无效");
+            travelBlocked = payload;
+            break;
           case "pet-mode":
             if (typeof payload !== "string") throw Error("动作参数无效");
             if (
@@ -381,6 +449,7 @@ async function start() {
               !petState.active
             )
               throw Error("请先启用桌宠和自主行动模块");
+            resetTravel();
             presence.choose(payload, Date.now());
             petState.say("", 0);
             petState.set(presence.mode);
@@ -486,6 +555,7 @@ app.on("before-quit", (event) => {
   event.preventDefault();
   quitting = true;
   clearInterval(petTick);
+  clearInterval(travelTick);
   background?.dispose();
   host.stopAll().finally(() => app.quit());
 });

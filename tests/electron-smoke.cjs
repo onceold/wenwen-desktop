@@ -115,6 +115,58 @@ module.exports = async ({
       `Array.from(document.querySelectorAll('.wenwen img')).every(img=>img.complete&&img.naturalWidth>0)`,
     );
     assert.equal(loaded, true, "问问两帧图片应加载成功");
+    // 实际原生窗口移动、双向边缘停步与减少动态效果。
+    const area = require("electron").screen.getDisplayMatching(
+      pet.getBounds(),
+    ).workArea;
+    const savedBounds = pet.getBounds();
+    await pet.webContents.executeJavaScript(
+      `document.querySelector('#motion').checked=false; window.treehole.command('pet-motion-blocked', false)`,
+    );
+    for (const direction of [-1, 1]) {
+      await run(`window.treehole.command('pet-mode','idle')`);
+      pet.setPosition(
+        direction < 0 ? area.x + area.width - 240 : area.x + 10,
+        savedBounds.y,
+      );
+      await run(`window.treehole.command('pet-mode','run')`);
+      await new Promise((r) => setTimeout(r, 150));
+      const startX = pet.getPosition()[0];
+      await new Promise((r) => setTimeout(r, 200));
+      assert.ok(
+        (pet.getPosition()[0] - startX) * direction > 0,
+        "窗口必须沿朝向移动",
+      );
+      pet.setPosition(
+        direction < 0 ? area.x + 2 : area.x + area.width - 232,
+        savedBounds.y,
+      );
+      await new Promise((r) => setTimeout(r, 250));
+      assert.equal(
+        (await run(`window.treehole.command('snapshot')`)).data.petTravel.phase,
+        "braking",
+      );
+      await new Promise((r) => setTimeout(r, 750));
+      assert.equal(
+        (await run(`window.treehole.command('snapshot')`)).data.petTravel.phase,
+        "stopped",
+      );
+      const stoppedX = pet.getPosition()[0];
+      await new Promise((r) => setTimeout(r, 120));
+      assert.equal(pet.getPosition()[0], stoppedX);
+    }
+    await pet.webContents.executeJavaScript(
+      `window.treehole.command('pet-motion-blocked', true)`,
+    );
+    await run(`window.treehole.command('pet-mode','run')`);
+    const pausedX = pet.getPosition()[0];
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(pet.getPosition()[0], pausedX);
+    await run(`window.treehole.command('pet-mode','idle')`);
+    pet.setBounds(savedBounds);
+    await pet.webContents.executeJavaScript(
+      `window.treehole.command('pet-motion-blocked', false)`,
+    );
     const beforeMotion = await run(`window.treehole.command('snapshot')`);
     for (const mode of [
       "idle",

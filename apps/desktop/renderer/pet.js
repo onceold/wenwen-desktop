@@ -1,5 +1,7 @@
 function render(s) {
   const state = s.petState;
+  document.body.dataset.direction = String(s.petTravel?.direction || -1);
+  document.body.dataset.travel = s.petTravel?.phase || "idle";
   const selector = document.querySelector("#pet-mode");
   if (document.activeElement !== selector) selector.value = s.petMotion;
   selector.disabled =
@@ -42,3 +44,21 @@ document.querySelector("#pet-mode").onchange = async (e) => {
     render(latest);
   }
 };
+
+function syncMotionBlock() {
+  window.treehole.command(
+    "pet-motion-blocked",
+    document.querySelector("#motion").checked ||
+      document.hidden ||
+      document.querySelector(".pet-stage").matches(":hover"),
+  );
+}
+document.querySelector("#motion").addEventListener("change", syncMotionBlock);
+document.addEventListener("visibilitychange", syncMotionBlock);
+document
+  .querySelector(".pet-stage")
+  .addEventListener("mouseenter", syncMotionBlock);
+document
+  .querySelector(".pet-stage")
+  .addEventListener("mouseleave", syncMotionBlock);
+syncMotionBlock();

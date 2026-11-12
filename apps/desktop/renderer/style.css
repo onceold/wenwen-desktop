@@ -856,3 +856,31 @@ html.pet-document body {
 .wenwen-animal {
   filter: url(#sprite-alpha);
 }
+
+/* 原始跑动图朝左，仅镜像姿态层，控件与文字保持原方向。 */
+.pet-body[data-direction="1"] .wenwen-animal {
+  transform: scaleX(-1);
+}
+.pet-body[data-mode="run"][data-travel="braking"] .wenwen-animal {
+  animation: edge-stop 0.65s ease-out forwards;
+}
+.pet-body[data-mode="run"][data-travel="stopped"] .wenwen-animal {
+  animation: none;
+  background-position-x: 0%;
+}
+@keyframes edge-stop {
+  0% {
+    background-position-x: 33.333333%;
+    translate: 0 0;
+  }
+  45% {
+    background-position-x: 0%;
+    translate: 0 4px;
+    scale: 1.04 0.94;
+  }
+  100% {
+    background-position-x: 0%;
+    translate: 0 0;
+    scale: 1;
+  }
+}
