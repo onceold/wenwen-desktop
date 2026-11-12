@@ -4,6 +4,7 @@ const {
   ipcMain,
   session,
   screen,
+  powerMonitor,
   dialog,
   Tray,
   Menu,
@@ -356,6 +357,38 @@ async function start() {
               throw Error("请先启用桌宠在场模块");
             petState.say("你好呀，今天也慢慢来。");
             break;
+          case "autonomy-check": {
+            // 只读评估；空闲信息由主体采样，不接受渲染器伪造。
+            const rule = checkAction(store.state, {
+              action: "ask_to_listen",
+              confidence: 1,
+            });
+            let idleSeconds = -1,
+              contextReliable = false;
+            try {
+              idleSeconds = powerMonitor.getSystemIdleTime();
+              contextReliable = ["active", "idle"].includes(
+                powerMonitor.getSystemIdleState(180),
+              );
+            } catch {}
+            const candidate = host.evaluate("autonomy", {
+              proactiveEnabled: store.state.settings.proactiveEnabled,
+              policyAllowed: rule.allowed,
+              idleSeconds,
+              contextReliable,
+              risk: false,
+            });
+            return {
+              ok: true,
+              data: {
+                candidate,
+                rule,
+                idleSeconds,
+                contextReliable,
+                automatic: false,
+              },
+            };
+          }
           case "check":
             return {
               ok: true,

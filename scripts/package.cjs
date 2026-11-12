@@ -10,7 +10,7 @@ const fs = require("node:fs");
   const { packager } = await import("@electron/packager");
   const paths = await packager({
     dir: root,
-    out: path.join(root, "dist"),
+    out: path.join(root, "dist", "v" + require("../package.json").version),
     name: "LittleTreehole",
     icon: path.join(root, "apps/desktop/assets/treehole.ico"),
     platform: "win32",

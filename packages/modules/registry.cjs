@@ -2,4 +2,5 @@
 module.exports = [
   require("./pet-presence/index.cjs"),
   require("./example/index.cjs"),
+  require("./autonomy/index.cjs"),
 ];

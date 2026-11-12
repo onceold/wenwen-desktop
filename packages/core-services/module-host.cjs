@@ -81,6 +81,49 @@ class ModuleHost {
       error,
     }));
   }
+  // 同步纯决策入口。返回候选不代表已获得执行许可；提交时必须再次复核。
+  evaluate(id, input) {
+    const nothing = () => ({ action: "nothing", confidence: 1 });
+    const x = this.modules.get(id);
+    if (
+      !x ||
+      x.status !== "running" ||
+      x.scope?.ctx.signal.aborted ||
+      typeof x.module.decide !== "function"
+    )
+      return nothing();
+    try {
+      const result = x.module.decide(structuredClone(input));
+      if (result && typeof result.then === "function") {
+        Promise.resolve(result).catch(() => {});
+        return nothing();
+      }
+      if (
+        !result ||
+        ![
+          "nothing",
+          "idle_animation",
+          "soft_nudge",
+          "break_reminder",
+          "ask_to_listen",
+          "giveback_hint",
+        ].includes(result.action) ||
+        !Number.isFinite(result.confidence) ||
+        result.confidence < 0.7 ||
+        result.confidence > 1 ||
+        (result.text !== undefined &&
+          (typeof result.text !== "string" || result.text.length > 120))
+      )
+        return nothing();
+      return {
+        action: result.action,
+        confidence: result.confidence,
+        ...(result.text === undefined ? {} : { text: result.text }),
+      };
+    } catch {
+      return nothing();
+    }
+  }
   enqueue(fn) {
     const task = this.queue.then(fn);
     this.queue = task.catch(() => {});

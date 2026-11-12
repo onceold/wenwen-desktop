@@ -101,7 +101,34 @@ module.exports = async ({
     await pet.webContents.executeJavaScript(
       `document.querySelector('#motion').click()`,
     );
-    console.log("IPC, pet lifecycle and UI checks passed");
+    const beforeDecision = await run(`window.treehole.command('snapshot')`);
+    const decision = await run(`window.treehole.command('autonomy-check')`);
+    assert.equal(decision.ok, true);
+    assert.equal(decision.data.automatic, false);
+    assert.ok(Number.isFinite(decision.data.idleSeconds));
+    const afterDecision = await run(`window.treehole.command('snapshot')`);
+    assert.deepEqual(afterDecision.data.usage, beforeDecision.data.usage);
+    await run(
+      `window.treehole.command('module',{id:'autonomy',enabled:false})`,
+    );
+    const disabledDecision = await run(
+      `window.treehole.command('autonomy-check')`,
+    );
+    assert.equal(disabledDecision.data.candidate.action, "nothing");
+    await run(`window.treehole.command('module',{id:'autonomy',enabled:true})`);
+    await run(
+      `document.querySelector('[data-view="modules"]').click(); document.querySelector('#autonomy-check').click()`,
+    );
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.match(
+      await run(`document.querySelector('#autonomy-result').textContent`),
+      /保持安静|适合轻声询问/,
+    );
+    fs.writeFileSync(
+      path.join(out, "autonomy.png"),
+      (await main.webContents.capturePage()).toPNG(),
+    );
+    console.log("IPC, autonomy, pet lifecycle and UI checks passed");
     main.restore();
     main.show();
     main.focus();

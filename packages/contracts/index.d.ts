@@ -55,6 +55,8 @@ export interface TreeholeModule {
   requires?: string[];
   /** 描述性能力名称，当前不提供跨模块 RPC。 */
   capabilities?: string[];
+  /** 可选同步纯决策；宿主隔离输入、验证输出，结果仍需规则复核。 */
+  decide?(input: DecisionInput): Candidate;
   start(
     context: ModuleContext,
   ): void | (() => void) | Promise<void | (() => void)>;
@@ -73,4 +75,13 @@ export interface PetState {
   mode: "idle" | "stretch" | "gaze" | "bubble";
   text: string;
   active: boolean;
+}
+
+export interface DecisionInput {
+  proactiveEnabled: boolean;
+  policyAllowed: boolean;
+  idleSeconds: number;
+  contextReliable: boolean;
+  /** 明确风险时沉默；目前没有情绪或危机识别器。 */
+  risk: boolean;
 }

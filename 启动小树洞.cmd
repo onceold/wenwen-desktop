@@ -4,6 +4,10 @@ set "TEMP=%~dp0.cache\tmp"
 set "TMP=%TEMP%"
 set "ELECTRON_CACHE=%~dp0.cache\electron"
 set "npm_config_cache=%~dp0.cache\npm"
+if exist "dist\v0.5.0\LittleTreehole-win32-x64\LittleTreehole.exe" (
+ start "" "dist\v0.5.0\LittleTreehole-win32-x64\LittleTreehole.exe"
+ exit /b
+)
 if exist "dist\LittleTreehole-win32-x64\LittleTreehole.exe" (
  start "" "dist\LittleTreehole-win32-x64\LittleTreehole.exe"
  exit /b

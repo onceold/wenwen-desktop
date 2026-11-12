@@ -130,3 +130,14 @@ $("#unsilent").onclick = () =>
   });
 window.treehole.subscribe(render);
 act(async () => render(await command("snapshot")));
+
+$("#autonomy-check").onclick = () =>
+  act(async () => {
+    const r = await command("autonomy-check");
+    $("#autonomy-result").textContent =
+      r.candidate.action === "ask_to_listen"
+        ? "当前适合轻声询问。这里只检查条件，不会发出邀请。"
+        : !r.rule.allowed
+          ? `保持安静：${r.rule.reason}。`
+          : "保持安静：模块停用、上下文不可用或空闲时间不在 3–15 分钟内。";
+  });
