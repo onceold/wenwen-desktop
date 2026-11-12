@@ -58,7 +58,7 @@ if (!app.requestSingleInstanceLock()) {
     .catch((e) => {
       fs.writeFileSync(path.join(data, "startup-error.txt"), String(e.stack));
       dialog.showErrorBox(
-        "小树洞启动失败",
+        "问问启动失败",
         "请检查软件目录是否可写，或查看 runtime 中的错误记录。原数据不会被覆盖。",
       );
       app.exit(1);
@@ -113,7 +113,7 @@ function publish() {
 }
 function create(name, options) {
   const w = new BrowserWindow({
-    icon: path.join(__dirname, "assets", "treehole.ico"),
+    icon: path.join(__dirname, "assets", "wenwen.ico"),
     ...options,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -218,8 +218,8 @@ async function start() {
     height: 820,
     minWidth: 980,
     minHeight: 700,
-    backgroundColor: "#f5f5ef",
-    title: "小树洞 · 陪伴工作台",
+    backgroundColor: "#f5f8fe",
+    title: "问问 · 陪伴工作台",
   });
   const areas = () =>
     [
@@ -310,7 +310,7 @@ async function start() {
     Menu,
     main,
     pet,
-    icon: path.join(__dirname, "assets", "treehole.ico"),
+    icon: path.join(__dirname, "assets", "wenwen.ico"),
     isQuitting: () => quitting,
     onChange: publish,
   });

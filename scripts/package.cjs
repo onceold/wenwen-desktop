@@ -12,7 +12,7 @@ const fs = require("node:fs");
     dir: root,
     out: path.join(root, "dist", "v" + require("../package.json").version),
     name: "LittleTreehole",
-    icon: path.join(root, "apps/desktop/assets/treehole.ico"),
+    icon: path.join(root, "apps/desktop/assets/wenwen.ico"),
     platform: "win32",
     arch: "x64",
     overwrite: true,
@@ -21,9 +21,9 @@ const fs = require("node:fs");
     prune: true,
     ignore: [/^\/(?:\.git|\.cache|artifacts|runtime|dist|docs)(?:\/|$)/],
     win32metadata: {
-      CompanyName: "Little Treehole",
-      FileDescription: "Little Treehole Desktop Prototype",
-      ProductName: "Little Treehole",
+      CompanyName: "Wenwen",
+      FileDescription: "Wenwen Desktop Companion",
+      ProductName: "Wenwen",
     },
   });
   console.log(paths.join("\n"));

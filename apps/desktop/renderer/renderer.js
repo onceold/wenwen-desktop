@@ -82,7 +82,7 @@ for (const b of document.querySelectorAll("[data-view]"))
     for (const n of document.querySelectorAll("nav button"))
       n.classList.toggle("active", n.dataset.view === b.dataset.view);
     $("#page-title").textContent = {
-      home: "给生活，留一处小树洞。",
+      home: "陪你一起，慢慢找到答案。",
       modules: "一起长出，新的能力。",
       settings: "陪伴的节奏，由你决定。",
     }[b.dataset.view];
@@ -90,7 +90,7 @@ for (const b of document.querySelectorAll("[data-view]"))
 $("#preview").onclick = () =>
   act(async () => {
     await command("preview");
-    status("小树洞向你打了个招呼");
+    status("问问向你打了个招呼");
   });
 $("#pet-toggle").onclick = () => act(() => command("pet", !state.petVisible));
 $("#background").onclick = () => act(() => command("background"));

@@ -31,7 +31,7 @@ class BackgroundRuntime {
   }
   start() {
     this.tray = new this.Tray(this.icon);
-    this.tray.setToolTip("小树洞 · 后台陪伴中");
+    this.tray.setToolTip("问问 · 后台陪伴中");
     this.menu = this.Menu.buildFromTemplate([
       { id: "show-main", label: "打开工作台", click: () => this.showMain() },
       {
@@ -56,7 +56,7 @@ class BackgroundRuntime {
         },
       },
       { type: "separator" },
-      { id: "quit", label: "退出小树洞", click: () => this.app.quit() },
+      { id: "quit", label: "退出问问", click: () => this.app.quit() },
     ]);
     this.tray.setContextMenu(this.menu);
     this.tray.on("double-click", () => this.showMain());

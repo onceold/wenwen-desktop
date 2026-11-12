@@ -1,9 +1,9 @@
 {
   "name": "little-treehole",
-  "productName": "小树洞",
-  "version": "0.6.0",
+  "productName": "问问",
+  "version": "0.6.1",
   "private": true,
-  "description": "小树洞模块化桌面陪伴主体雏形",
+  "description": "问问模块化桌面陪伴",
   "main": "apps/desktop/main.cjs",
   "scripts": {
     "start": "node scripts/start.cjs",

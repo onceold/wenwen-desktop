@@ -132,7 +132,10 @@ module.exports = async ({
       assert.equal(selected.data.petState.mode, mode);
       assert.equal(selected.data.petMotion, mode);
       assert.equal(
-        await pet.webContents.executeJavaScript(`document.body.dataset.mode`),
+        await pet.webContents.executeJavaScript(`new Promise(resolve=>{
+          const deadline=Date.now()+2000;
+          const check=()=>{if(document.body.dataset.mode==='${mode}'||Date.now()>=deadline)resolve(document.body.dataset.mode);else setTimeout(check,20);};check();
+        })`),
         mode,
       );
     }
@@ -192,6 +195,7 @@ module.exports = async ({
       (await main.webContents.capturePage()).toPNG(),
     );
     console.log("IPC, autonomy, pet lifecycle and UI checks passed");
+    await run(`document.querySelector('[data-view="settings"]').click()`);
     main.restore();
     main.show();
     main.focus();
