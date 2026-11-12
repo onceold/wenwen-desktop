@@ -1,5 +1,10 @@
 function render(s) {
   const state = s.petState;
+  const selector = document.querySelector("#pet-mode");
+  if (document.activeElement !== selector) selector.value = s.petMotion;
+  selector.disabled =
+    !state.active ||
+    !s.modules.some((m) => m.id === "autonomy" && m.status === "running");
   const bubble = document.querySelector("#bubble");
   bubble.textContent = state.text;
   bubble.hidden = !state.text;
@@ -29,3 +34,11 @@ document.querySelector("#motion").onchange = (e) => {
 const reduced = localStorage.getItem("petReducedMotion") === "true";
 document.querySelector("#motion").checked = reduced;
 document.body.classList.toggle("reduced-motion", reduced);
+
+document.querySelector("#pet-mode").onchange = async (e) => {
+  const r = await window.treehole.command("pet-mode", e.target.value);
+  if (r.ok) {
+    latest = r.data;
+    render(latest);
+  }
+};

@@ -1,8 +1,8 @@
 module.exports = {
   id: "pet-presence",
   name: "桌宠在场",
-  description: "待机、伸展、视线与限时气泡，支持减少动态效果，离线可用。",
-  version: "0.2.0",
+  description: "蓝白小狐问问，透明桌面形象与限时气泡，支持减少动态效果。",
+  version: "0.3.0",
   apiVersion: 1,
   permissions: [],
   requires: [],

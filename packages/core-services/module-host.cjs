@@ -5,6 +5,7 @@ const permissions = [
   "events.subscribe",
   "storage",
 ];
+const { modes } = require("./presence-cycle.cjs");
 class ModuleHost {
   constructor(context, { timeoutMs = 3000 } = {}) {
     this.context = context;
@@ -100,6 +101,9 @@ class ModuleHost {
       }
       if (
         !result ||
+        (result.mode !== undefined &&
+          (result.action !== "idle_animation" ||
+            !modes.includes(result.mode))) ||
         ![
           "nothing",
           "idle_animation",
@@ -118,6 +122,7 @@ class ModuleHost {
       return {
         action: result.action,
         confidence: result.confidence,
+        ...(result.mode === undefined ? {} : { mode: result.mode }),
         ...(result.text === undefined ? {} : { text: result.text }),
       };
     } catch {

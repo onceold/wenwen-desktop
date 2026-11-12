@@ -616,3 +616,159 @@ html.pet-document body {
 .pet-document .pet-bubble {
   z-index: 3;
 }
+
+.wenwen {
+  position: absolute;
+  left: 20px;
+  top: 65px;
+  width: 190px;
+  height: 190px;
+  transform-origin: 50% 85%;
+  animation: wenwen-breathe 5s ease-in-out infinite;
+  -webkit-app-region: drag;
+}
+.wenwen img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  user-select: none;
+  pointer-events: none;
+}
+.wenwen-rest {
+  opacity: 0;
+}
+.pet-document .pet-tools {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 4;
+}
+.pet-tools button,
+.pet-tools label,
+.pet-tools select {
+  pointer-events: auto;
+}
+.pet-mode {
+  position: absolute;
+  left: 22px;
+  bottom: 75px;
+  background: #f5f9ff;
+  border-radius: 8px;
+  padding: 4px 8px;
+  font-size: 10px;
+  -webkit-app-region: no-drag;
+}
+.pet-mode select {
+  max-width: 125px;
+  color: #305682;
+  background: transparent;
+  border: 0;
+  font: inherit;
+}
+.pet-body[data-mode="gaze"] .wenwen {
+  animation: wenwen-gaze 6s ease-in-out infinite;
+}
+.pet-body[data-mode="sway"] .wenwen {
+  animation: wenwen-sway 4s ease-in-out infinite;
+}
+.pet-body[data-mode="stretch"] .wenwen {
+  animation: wenwen-stretch 4s ease-in-out infinite;
+}
+.pet-body[data-mode="hop"] .wenwen {
+  animation: wenwen-hop 4s ease-in-out infinite;
+}
+.pet-body[data-mode="rest"] .wenwen {
+  animation: wenwen-breathe 7s ease-in-out infinite;
+  transform: rotate(5deg);
+}
+.pet-body[data-mode="rest"] .wenwen-awake {
+  opacity: 0;
+}
+.pet-body[data-mode="rest"] .wenwen-rest {
+  opacity: 1;
+}
+.pet-body[data-mode="blink"] .wenwen-awake {
+  animation: wenwen-eyes 4s steps(1) infinite;
+}
+.pet-body[data-mode="blink"] .wenwen-rest {
+  animation: wenwen-closed 4s steps(1) infinite;
+}
+@keyframes wenwen-breathe {
+  50% {
+    transform: scale(1.015, 1.025);
+  }
+}
+@keyframes wenwen-gaze {
+  25% {
+    transform: rotate(-5deg) translateX(-4px);
+  }
+  75% {
+    transform: rotate(5deg) translateX(4px);
+  }
+}
+@keyframes wenwen-sway {
+  25% {
+    transform: rotate(-6deg);
+  }
+  75% {
+    transform: rotate(6deg);
+  }
+}
+@keyframes wenwen-stretch {
+  50% {
+    transform: scale(0.94, 1.06) translateY(-3px);
+  }
+}
+@keyframes wenwen-hop {
+  10%,
+  30% {
+    transform: translateY(-12px);
+  }
+  20%,
+  40% {
+    transform: translateY(0);
+  }
+  50%,
+  100% {
+    transform: translateY(0);
+  }
+}
+@keyframes wenwen-eyes {
+  0%,
+  94%,
+  100% {
+    opacity: 1;
+  }
+  95%,
+  99% {
+    opacity: 0;
+  }
+}
+.pet-body.reduced-motion .wenwen-rest,
+.pet-body.paused .wenwen-rest {
+  opacity: 0;
+}
+.pet-body.reduced-motion .wenwen-awake,
+.pet-body.paused .wenwen-awake {
+  opacity: 1;
+}
+
+@keyframes wenwen-closed {
+  0%,
+  94%,
+  100% {
+    opacity: 0;
+  }
+  95%,
+  99% {
+    opacity: 1;
+  }
+}
+
+.hero-mascot {
+  width: 240px;
+  height: 240px;
+  object-fit: contain;
+}

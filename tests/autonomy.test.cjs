@@ -90,3 +90,18 @@ test("host isolates decision inputs, exceptions and promise results", async () =
   h.evaluate("decision", input);
   assert.equal(input.idleSeconds, 180);
 });
+
+test("host validates optional animation mode", async () => {
+  const h = new ModuleHost(() => ({ logger: { info() {} } }));
+  h.register({ ...require("../packages/modules/autonomy/index.cjs") });
+  await h.enable("autonomy");
+  assert.equal(
+    h.evaluate("autonomy", {
+      purpose: "presence",
+      sample: 0.75,
+      idleSeconds: 0,
+      hour: 12,
+    }).mode,
+    "sway",
+  );
+});

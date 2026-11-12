@@ -10,6 +10,7 @@ export interface Candidate {
   action: Action;
   confidence: number;
   text?: string;
+  mode?: PresenceMode;
 }
 export interface RuleResult {
   allowed: boolean;
@@ -72,16 +73,21 @@ export type JsonValue =
 
 /** 主体生成的只读快照；pet.changed 仅订阅，无任意模块发布权限。 */
 export interface PetState {
-  mode: "idle" | "stretch" | "gaze" | "bubble";
+  mode: PresenceMode | "bubble";
   text: string;
   active: boolean;
 }
 
+export type PresenceMode =
+  "idle" | "blink" | "gaze" | "sway" | "stretch" | "hop" | "rest";
 export interface DecisionInput {
-  proactiveEnabled: boolean;
-  policyAllowed: boolean;
+  purpose?: "presence";
+  sample?: number;
+  hour?: number;
+  proactiveEnabled?: boolean;
+  policyAllowed?: boolean;
   idleSeconds: number;
-  contextReliable: boolean;
+  contextReliable?: boolean;
   /** 明确风险时沉默；目前没有情绪或危机识别器。 */
-  risk: boolean;
+  risk?: boolean;
 }

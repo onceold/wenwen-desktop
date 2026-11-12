@@ -1,7 +1,7 @@
 {
   "name": "little-treehole",
   "productName": "小树洞",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "private": true,
   "description": "小树洞模块化桌面陪伴主体雏形",
   "main": "apps/desktop/main.cjs",

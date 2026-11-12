@@ -1,3 +1,4 @@
+const { modes } = require("./presence-cycle.cjs");
 class PetState {
   constructor(changed, now = Date.now) {
     this.changed = changed;
@@ -22,8 +23,7 @@ class PetState {
     this.changed(this.get());
   }
   set(mode) {
-    if (!["idle", "stretch", "gaze"].includes(mode))
-      throw Error("未知桌宠状态");
+    if (!modes.includes(mode)) throw Error("未知桌宠状态");
     this.mode = mode;
     this.emit();
   }

@@ -13,6 +13,9 @@ const {
   PetState,
   visiblePosition,
 } = require("../../packages/core-services/pet-state.cjs");
+const {
+  PresenceCycle,
+} = require("../../packages/core-services/presence-cycle.cjs");
 const { BackgroundRuntime } = require("./background.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -74,6 +77,7 @@ const petState = new PetState((state) => {
   if (host && store) publish();
 });
 let petTick, positionTimer;
+const presence = new PresenceCycle((input) => host.evaluate("autonomy", input));
 
 const html = (name) => path.join(__dirname, "renderer", name + ".html");
 function snapshot() {
@@ -93,6 +97,7 @@ function snapshot() {
     modules: host.list(),
     bubble: petState.get().text,
     petState: petState.get(),
+    petMotion: presence.manual ? presence.mode : "auto",
     petVisible: !!pet && !pet.isDestroyed() && pet.isVisible(),
     rule: checkAction(store.state, { action: "soft_nudge", confidence: 1 }),
     dataPath: data,
@@ -277,10 +282,21 @@ async function start() {
       .list()
       .some((m) => m.id === "pet-presence" && m.status === "running");
     if (petState.active !== active) petState.setActive(active);
-    if (active && pet?.isVisible()) {
-      const phase = Math.floor(Date.now() / 6000) % 10;
-      petState.set(phase === 8 ? "stretch" : phase === 9 ? "gaze" : "idle");
-    }
+    let idleSeconds = -1;
+    try {
+      if (["active", "idle"].includes(powerMonitor.getSystemIdleState(180)))
+        idleSeconds = powerMonitor.getSystemIdleTime();
+    } catch {}
+    const mode = presence.tick({
+      visible: !!pet?.isVisible(),
+      enabled:
+        active &&
+        host.list().some((m) => m.id === "autonomy" && m.status === "running"),
+      now: Date.now(),
+      idleSeconds,
+      hour: new Date().getHours(),
+    });
+    if (active) petState.set(mode);
   }, 1000);
   pet.once("ready-to-show", () => {
     if (!backgroundStart) pet.showInactive();
@@ -299,6 +315,20 @@ async function start() {
     onChange: publish,
   });
   background.start();
+  pet.on("hide", () => {
+    presence.reset();
+    petState.set("idle");
+  });
+  const pausePresence = () => {
+    presence.reset();
+    petState.set("idle");
+  };
+  powerMonitor.on("suspend", pausePresence);
+  powerMonitor.on("resume", pausePresence);
+  app.once("will-quit", () => {
+    powerMonitor.off("suspend", pausePresence);
+    powerMonitor.off("resume", pausePresence);
+  });
   ipcMain.handle("treehole:command", (event, command, payload) => {
     const run = async () => {
       const sender = [main, pet].find(
@@ -335,11 +365,25 @@ async function start() {
               .filter((m) => m.status !== "running")
               .map((m) => m.id);
             store.save();
+            presence.reset();
             petState.setActive(
               host
                 .list()
                 .some((m) => m.id === "pet-presence" && m.status === "running"),
             );
+            break;
+          case "pet-mode":
+            if (typeof payload !== "string") throw Error("动作参数无效");
+            if (
+              !host
+                .list()
+                .some((m) => m.id === "autonomy" && m.status === "running") ||
+              !petState.active
+            )
+              throw Error("请先启用桌宠和自主行动模块");
+            presence.choose(payload, Date.now());
+            petState.say("", 0);
+            petState.set(presence.mode);
             break;
           case "pet":
             if (typeof payload !== "boolean") throw Error("窗口参数无效");

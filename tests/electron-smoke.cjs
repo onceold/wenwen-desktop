@@ -111,6 +111,49 @@ module.exports = async ({
     await pet.webContents.executeJavaScript(
       `document.querySelector('#motion').click()`,
     );
+    const loaded = await pet.webContents.executeJavaScript(
+      `Array.from(document.querySelectorAll('.wenwen img')).every(img=>img.complete&&img.naturalWidth>0)`,
+    );
+    assert.equal(loaded, true, "问问两帧图片应加载成功");
+    const beforeMotion = await run(`window.treehole.command('snapshot')`);
+    for (const mode of [
+      "idle",
+      "blink",
+      "gaze",
+      "sway",
+      "stretch",
+      "hop",
+      "rest",
+    ]) {
+      const selected = await run(
+        `window.treehole.command('pet-mode','${mode}')`,
+      );
+      assert.equal(selected.ok, true);
+      assert.equal(selected.data.petState.mode, mode);
+      assert.equal(selected.data.petMotion, mode);
+      assert.equal(
+        await pet.webContents.executeJavaScript(`document.body.dataset.mode`),
+        mode,
+      );
+    }
+    assert.equal(
+      await pet.webContents.executeJavaScript(
+        `getComputedStyle(document.querySelector('.wenwen-rest')).opacity`,
+      ),
+      "1",
+    );
+    await new Promise((resolve) => setTimeout(resolve, 250));
+    fs.writeFileSync(
+      path.join(out, "wenwen-rest.png"),
+      (await pet.webContents.capturePage()).toPNG(),
+    );
+    const badMotion = await run(
+      `window.treehole.command('pet-mode','recording')`,
+    );
+    assert.equal(badMotion.ok, false);
+    const afterMotion = await run(`window.treehole.command('snapshot')`);
+    assert.deepEqual(afterMotion.data.usage, beforeMotion.data.usage);
+    await run(`window.treehole.command('pet-mode','auto')`);
     const beforeDecision = await run(`window.treehole.command('snapshot')`);
     const decision = await run(`window.treehole.command('autonomy-check')`);
     assert.equal(decision.ok, true);
@@ -125,6 +168,16 @@ module.exports = async ({
       `window.treehole.command('autonomy-check')`,
     );
     assert.equal(disabledDecision.data.candidate.action, "nothing");
+    const stoppedMotion = await run(
+      `window.treehole.command('pet-mode','hop')`,
+    );
+    assert.equal(stoppedMotion.ok, false);
+    assert.equal(
+      await pet.webContents.executeJavaScript(
+        `window.treehole.command('snapshot').then(r=>r.data.petState.mode)`,
+      ),
+      "idle",
+    );
     await run(`window.treehole.command('module',{id:'autonomy',enabled:true})`);
     await run(
       `document.querySelector('[data-view="modules"]').click(); document.querySelector('#autonomy-check').click()`,

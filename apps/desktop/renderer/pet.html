@@ -14,13 +14,35 @@
       <div class="pet-bubble" id="bubble" role="status" hidden>
         我在这里，安静陪着你。
       </div>
-      <div class="creature" title="拖动我调整位置；移入下方可打开工作台">
-        <i class="sprout"></i>
-        <div class="face"><i></i><i></i></div>
-        <div class="mouth"></div>
-        <span class="cheek left"></span><span class="cheek right"></span>
+      <div class="wenwen" title="问问 · 拖动调整位置">
+        <img
+          class="wenwen-awake"
+          src="wenwen.png"
+          alt="蓝白小狐问问"
+          draggable="false"
+        />
+        <img
+          class="wenwen-rest"
+          src="wenwen-rest.png"
+          alt=""
+          aria-hidden="true"
+          draggable="false"
+        />
       </div>
       <div class="pet-tools">
+        <label class="pet-mode"
+          >动作
+          <select id="pet-mode" aria-label="桌宠动作">
+            <option value="auto">自由行动</option>
+            <option value="idle">安静待机</option>
+            <option value="blink">眨眼</option>
+            <option value="gaze">张望</option>
+            <option value="sway">摇摆</option>
+            <option value="stretch">伸展</option>
+            <option value="hop">小跳</option>
+            <option value="rest">休息</option>
+          </select>
+        </label>
         <label class="pet-motion"
           ><input type="checkbox" id="motion" /> 减少动态效果</label
         >

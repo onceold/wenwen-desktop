@@ -2,8 +2,9 @@ const { decide } = require("./decision.cjs");
 module.exports = {
   id: "autonomy",
   name: "自主行动",
-  description: "离线确定性候选决策，默认沉默；自动触发待规则调度接入。",
-  version: "0.1.0",
+  description:
+    "离线自由表现：眨眼、张望、摇摆、伸展、小跳和休息；主动邀请待调度接入。",
+  version: "0.2.0",
   apiVersion: 1,
   permissions: [],
   requires: [],
