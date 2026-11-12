@@ -24,24 +24,35 @@
         我在这里，安静陪着你。
       </div>
       <div class="wenwen" title="问问 · 拖动调整位置">
-        <img
-          class="wenwen-awake"
-          src="wenwen.png"
-          alt="蓝白小狐问问"
-          draggable="false"
-        />
-        <img
-          class="wenwen-rest"
-          src="wenwen-rest.png"
-          alt=""
-          aria-hidden="true"
-          draggable="false"
-        />
-        <div class="wenwen-animal" aria-hidden="true"></div>
+        <div class="wenwen-pose">
+          <img
+            class="wenwen-awake"
+            src="wenwen.png"
+            alt="蓝白小狐问问"
+            draggable="false"
+          />
+          <img
+            class="wenwen-rest"
+            src="wenwen-rest.png"
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
+          <div class="wenwen-animal" aria-hidden="true"></div>
+        </div>
+        <span
+          class="grip-tail"
+          data-grip="tail"
+          title="抓住尾巴拖动 · 倒吊"
+        ></span>
+        <span
+          class="grip-ear"
+          data-grip="ear"
+          title="抓住耳朵拖动 · 拎起"
+        ></span>
       </div>
       <div class="pet-tools">
-        <label class="pet-mode"
-          >动作
+        <label class="pet-mode" title="切换动作">
           <select id="pet-mode" aria-label="桌宠动作">
             <option value="auto">自由行动</option>
             <option value="idle">安静待机</option>
@@ -56,10 +67,12 @@
             <option value="rest">休息</option>
           </select>
         </label>
-        <label class="pet-motion"
-          ><input type="checkbox" id="motion" /> 减少动态效果</label
+        <label class="pet-motion" title="减少动态效果"
+          ><input type="checkbox" id="motion" /> 减动</label
         >
-        <button class="pet-open" id="open">打开陪伴工作台</button>
+        <button class="pet-open" id="open" title="打开陪伴工作台">
+          工作台
+        </button>
       </div>
     </div>
     <script src="pet.js"></script>

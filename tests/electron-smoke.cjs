@@ -142,11 +142,37 @@ module.exports = async ({
       pet.webContents.executeJavaScript(
         `window.treehole.command(${JSON.stringify(name)},${JSON.stringify(value)})`,
       );
+    const toolRects = await pet.webContents.executeJavaScript(
+      `Array.from(document.querySelector('.pet-tools').children).map(e=>{const r=e.getBoundingClientRect();return {y:r.y,right:r.right}})`,
+    );
+    assert.ok(
+      toolRects.every(
+        (r) => Math.abs(r.y - toolRects[0].y) < 3 && r.right <= 230,
+      ),
+    );
+    for (const grip of ["tail", "ear"]) {
+      assert.equal((await petCommand("pet-drag", grip)).ok, true);
+      await new Promise((r) => setTimeout(r, 80));
+      assert.equal(
+        await pet.webContents.executeJavaScript(`document.body.dataset.grip`),
+        grip,
+      );
+      assert.equal(
+        await pet.webContents.executeJavaScript(
+          `getComputedStyle(document.querySelector('.wenwen-pose')).animationName`,
+        ),
+        grip === "tail" ? "held-tail" : "held-ear",
+      );
+      fs.writeFileSync(
+        path.join(out, "grip-" + grip + ".png"),
+        (await pet.webContents.capturePage()).toPNG(),
+      );
+    }
     assert.equal((await petCommand("pet-drag", true)).ok, true);
     const dragY = pet.getPosition()[1] - 80;
     pet.setPosition(pet.getPosition()[0], dragY);
     assert.equal((await petCommand("pet-drag", false)).ok, true);
-    await new Promise((r) => setTimeout(r, 120));
+    await new Promise((r) => setTimeout(r, 900));
     const groundArea = require("electron").screen.getDisplayMatching(
       pet.getBounds(),
     ).workArea;

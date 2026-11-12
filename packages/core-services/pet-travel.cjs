@@ -31,4 +31,16 @@ function movePetWindow(window, x, y) {
     height: 270,
   });
 }
-module.exports = { travelStep, groundPosition, dragPosition, movePetWindow };
+function fallStep(y, speed, ground, seconds) {
+  const dt = Math.max(0, Math.min(0.05, seconds));
+  speed = Math.min(900, speed + 1800 * dt);
+  const next = Math.min(ground, y + speed * dt);
+  return { y: next, speed, landed: next >= ground };
+}
+module.exports = {
+  fallStep,
+  travelStep,
+  groundPosition,
+  dragPosition,
+  movePetWindow,
+};

@@ -78,6 +78,7 @@ const petState = new PetState((state) => {
   if (host && store) publish();
 });
 const {
+  fallStep,
   movePetWindow,
   travelStep,
   groundPosition,
@@ -86,6 +87,11 @@ const {
 let petTick, positionTimer, travelTick;
 let travel = { direction: -1, phase: "idle" };
 let dragging = null;
+let petReducedMotion = false;
+let air = { phase: "ground", grip: "body" },
+  fallY,
+  fallSpeed = 0,
+  landedUntil = 0;
 let travelBlocked = false,
   travelMode,
   travelX,
@@ -116,6 +122,7 @@ function snapshot() {
     bubble: petState.get().text,
     petState: petState.get(),
     petTravel: travel,
+    petAir: air,
     petMotion: presence.manual ? presence.mode : "auto",
     petVisible: !!pet && !pet.isDestroyed() && pet.isVisible(),
     rule: checkAction(store.state, { action: "soft_nudge", confidence: 1 }),
@@ -310,6 +317,42 @@ async function start() {
       travelAt = now;
       return;
     }
+    if (
+      pet &&
+      !pet.isDestroyed() &&
+      pet.isVisible() &&
+      air.phase === "falling"
+    ) {
+      const b = pet.getBounds();
+      const ground = groundPosition(
+        screen.getDisplayMatching(b).workArea,
+        state.mode,
+      );
+      const reduced = nativeTheme.prefersReducedMotion || petReducedMotion;
+      const next = fallStep(
+        fallY,
+        fallSpeed,
+        ground,
+        reduced ? 0.05 : (now - travelAt) / 1000,
+      );
+      fallY = reduced ? ground : next.y;
+      fallSpeed = next.speed;
+      movePetWindow(pet, b.x, fallY);
+      travelAt = now;
+      if (next.landed || reduced) {
+        air = { phase: "landing", grip: "body" };
+        landedUntil = now + 400;
+        publish();
+      }
+      return;
+    }
+    if (air.phase === "landing") {
+      travelAt = now;
+      if (now < landedUntil) return;
+      air = { phase: "ground", grip: "body" };
+      resetTravel();
+      publish();
+    }
     if (pet && !pet.isDestroyed() && pet.isVisible()) {
       const b = pet.getBounds();
       const y = groundPosition(
@@ -403,6 +446,7 @@ async function start() {
   background.start();
   pet.on("hide", () => {
     dragging = null;
+    air = { phase: "ground", grip: "body" };
     presence.reset();
     resetTravel();
     petState.set("idle");
@@ -462,18 +506,34 @@ async function start() {
             );
             break;
           case "pet-drag":
-            if (sender !== pet || typeof payload !== "boolean")
+            if (
+              sender !== pet ||
+              ![true, false, "body", "tail", "ear"].includes(payload)
+            )
               throw Error("拖动参数无效");
             if (payload && pet.isVisible()) {
+              air = {
+                phase: "held",
+                grip: typeof payload === "string" ? payload : "body",
+              };
               dragging = {
                 origin: pet.getBounds(),
                 cursor: screen.getCursorScreenPoint(),
               };
               resetTravel();
-            } else {
+            } else if (dragging) {
               dragging = null;
+              fallY = pet.getBounds().y;
+              fallSpeed = 0;
+              travelAt = Date.now();
+              air = { phase: "falling", grip: "body" };
               resetTravel();
             }
+            break;
+          case "pet-reduced-motion":
+            if (sender !== pet || typeof payload !== "boolean")
+              throw Error("动作参数无效");
+            petReducedMotion = payload;
             break;
           case "pet-motion-blocked":
             if (sender !== pet || typeof payload !== "boolean")

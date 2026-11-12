@@ -1,5 +1,7 @@
 function render(s) {
   const state = s.petState;
+  document.body.dataset.air = s.petAir?.phase || "ground";
+  document.body.dataset.grip = s.petAir?.grip || "body";
   document.body.dataset.direction = String(s.petTravel?.direction || -1);
   document.body.dataset.travel = s.petTravel?.phase || "idle";
   const selector = document.querySelector("#pet-mode");
@@ -47,6 +49,10 @@ document.querySelector("#pet-mode").onchange = async (e) => {
 
 function syncMotionBlock() {
   window.treehole.command(
+    "pet-reduced-motion",
+    document.querySelector("#motion").checked,
+  );
+  window.treehole.command(
     "pet-motion-blocked",
     document.querySelector("#motion").checked ||
       document.hidden ||
@@ -71,7 +77,10 @@ draggablePet.addEventListener("pointerdown", (event) => {
   dragPointer = event.pointerId;
   draggablePet.setPointerCapture(event.pointerId);
   document.body.classList.add("dragging");
-  window.treehole.command("pet-drag", true);
+  const grip = event.target.closest("[data-grip]")?.dataset.grip || "body";
+  document.body.dataset.grip = grip;
+  document.body.dataset.air = "held";
+  window.treehole.command("pet-drag", grip);
 });
 function finishDrag() {
   if (dragPointer === undefined) return;

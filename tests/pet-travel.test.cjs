@@ -51,3 +51,18 @@ test("drag follows cursor delta and clamps to a visible display", () => {
     { x: 0, y: 0 },
   );
 });
+const { fallStep } = require("../packages/core-services/pet-travel.cjs");
+test("release accelerates toward ground and never overshoots", () => {
+  let y = 100,
+    speed = 0;
+  const first = fallStep(y, speed, 700, 0.03);
+  assert.ok(first.y > 100 && first.y < 110);
+  for (let i = 0; i < 200; i++) {
+    const next = fallStep(y, speed, 700, 0.03);
+    y = next.y;
+    speed = next.speed;
+    if (next.landed) break;
+  }
+  assert.equal(y, 700);
+  assert.equal(fallStep(710, 0, 700, 0.03).y, 700);
+});

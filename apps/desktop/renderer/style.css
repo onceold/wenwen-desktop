@@ -898,3 +898,123 @@ html.pet-document body {
 .pet-document .dragging .wenwen-animal {
   animation-play-state: paused;
 }
+
+/* 控件气泡横排在右上方，保持透明窗口原尺寸。 */
+.pet-document .pet-tools {
+  inset: 8px 6px auto auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: max-content;
+  max-width: 218px;
+}
+.pet-document .pet-tools :is(.pet-mode, .pet-motion, .pet-open) {
+  position: static;
+  margin: 0;
+  padding: 4px 6px;
+  border: 1px solid #b9d8ff;
+  border-radius: 12px;
+  background: #f5f9fff5;
+  white-space: nowrap;
+  font-size: 10px;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+}
+.pet-document .pet-mode select {
+  width: 72px;
+  max-width: 72px;
+}
+.wenwen-pose {
+  position: absolute;
+  inset: 0;
+  transform-origin: 50% 50%;
+}
+.grip-tail,
+.grip-ear {
+  position: absolute;
+  z-index: 2;
+  cursor: grab;
+}
+.grip-tail {
+  left: 65%;
+  top: 45%;
+  width: 32%;
+  height: 35%;
+}
+.grip-ear {
+  left: 12%;
+  top: 4%;
+  width: 60%;
+  height: 29%;
+}
+.pet-body:is([data-air="held"], [data-air="falling"], [data-air="landing"])
+  .wenwen {
+  animation: none;
+  transform: none;
+}
+.pet-body:is([data-air="held"], [data-air="falling"], [data-air="landing"])
+  .wenwen-animal {
+  display: none;
+}
+.pet-body:is([data-air="held"], [data-air="falling"], [data-air="landing"])
+  .wenwen
+  .wenwen-awake {
+  opacity: 1;
+  animation: none;
+}
+.pet-body:is([data-air="held"], [data-air="falling"], [data-air="landing"])
+  .wenwen
+  .wenwen-rest {
+  opacity: 0;
+  animation: none;
+}
+.pet-body[data-air="held"][data-grip="tail"] .wenwen-pose {
+  animation: held-tail 1.2s ease-in-out infinite;
+}
+.pet-body[data-air="held"][data-grip="ear"] .wenwen-pose {
+  transform-origin: 40% 15%;
+  animation: held-ear 1.4s ease-in-out infinite;
+}
+.pet-body[data-air="falling"] .wenwen-pose {
+  transform: scale(0.93, 1.06);
+}
+.pet-body[data-air="landing"] .wenwen-pose {
+  transform-origin: 50% 95%;
+  animation: soft-land 0.4s ease-out both;
+}
+@keyframes held-tail {
+  0%,
+  100% {
+    transform: rotate(172deg) scale(0.8);
+  }
+  50% {
+    transform: rotate(188deg) scale(0.8);
+  }
+}
+@keyframes held-ear {
+  0%,
+  100% {
+    transform: rotate(-8deg) scale(0.92, 1.04);
+  }
+  50% {
+    transform: rotate(8deg) scale(0.92, 1.04);
+  }
+}
+@keyframes soft-land {
+  0% {
+    transform: scale(1.12, 0.82);
+  }
+  55% {
+    transform: scale(0.96, 1.04);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.pet-body.reduced-motion[data-air="held"][data-grip="tail"] .wenwen-pose {
+  transform: rotate(180deg) scale(0.8);
+}
+.pet-body.reduced-motion[data-air="held"][data-grip="ear"] .wenwen-pose {
+  transform: rotate(-8deg) scale(0.92, 1.04);
+}
