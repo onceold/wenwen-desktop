@@ -5,7 +5,10 @@ const {
   session,
   screen,
   dialog,
+  Tray,
+  Menu,
 } = require("electron");
+const { BackgroundRuntime } = require("./background.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
@@ -24,6 +27,7 @@ const root = app.isPackaged
   ? path.dirname(app.getPath("exe"))
   : path.resolve(__dirname, "../..");
 const smoke = process.argv.includes("--smoke");
+const backgroundStart = process.argv.includes("--background");
 const data = path.join(root, smoke ? "artifacts/smoke-runtime" : "runtime");
 for (const dir of [
   data,
@@ -56,6 +60,7 @@ let main,
   pet,
   store,
   host,
+  background,
   quitting = false,
   queue = Promise.resolve();
 const bus = new EventEmitter();
@@ -80,6 +85,10 @@ function snapshot() {
     petVisible: !!pet && !pet.isDestroyed() && pet.isVisible(),
     rule: checkAction(store.state, { action: "soft_nudge", confidence: 1 }),
     dataPath: data,
+    background: {
+      supported: !!background?.tray,
+      mainVisible: !!main && !main.isDestroyed() && main.isVisible(),
+    },
   };
 }
 function publish() {
@@ -88,6 +97,7 @@ function publish() {
 }
 function create(name, options) {
   const w = new BrowserWindow({
+    icon: path.join(__dirname, "assets", "treehole.ico"),
     ...options,
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -176,6 +186,7 @@ async function start() {
   );
   session.defaultSession.setPermissionCheckHandler(() => false);
   main = create("index", {
+    show: !backgroundStart,
     width: 1180,
     height: 820,
     minWidth: 980,
@@ -197,13 +208,23 @@ async function start() {
     focusable: false,
     show: false,
   });
-  pet.once("ready-to-show", () => pet.showInactive());
+  pet.once("ready-to-show", () => {
+    if (!backgroundStart) pet.showInactive();
+  });
   pet.on("close", () => {
     pet = null;
   });
-  main.on("close", () => {
-    if (!quitting) app.quit();
+  background = new BackgroundRuntime({
+    app,
+    Tray,
+    Menu,
+    main,
+    pet,
+    icon: path.join(__dirname, "assets", "treehole.ico"),
+    isQuitting: () => quitting,
+    onChange: publish,
   });
+  background.start();
   ipcMain.handle("treehole:command", (event, command, payload) => {
     const run = async () => {
       const sender = [main, pet].find(
@@ -266,8 +287,10 @@ async function start() {
               }),
             };
           case "show-main":
-            main.show();
-            main.focus();
+            background.showMain();
+            break;
+          case "background":
+            background.hideAll();
             break;
           default:
             throw Error("未知命令");
@@ -289,17 +312,27 @@ async function start() {
     return task;
   });
   app.on("second-instance", () => {
-    main.show();
-    main.focus();
+    background.showMain();
   });
   if (smoke) {
-    await require("../../tests/electron-smoke.cjs")({ app, main, pet, root });
+    await require("../../tests/electron-smoke.cjs")({
+      app,
+      main,
+      pet,
+      root,
+      background,
+      host,
+      backgroundStart,
+    });
   }
 }
 app.on("before-quit", (event) => {
   if (quitting || !host) return;
   event.preventDefault();
   quitting = true;
+  background?.dispose();
   host.stopAll().finally(() => app.quit());
 });
-app.on("window-all-closed", () => app.quit());
+app.on("window-all-closed", () => {
+  if (!background?.tray) app.quit();
+});

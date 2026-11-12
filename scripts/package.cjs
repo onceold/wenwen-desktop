@@ -12,6 +12,7 @@ const fs = require("node:fs");
     dir: root,
     out: path.join(root, "dist"),
     name: "LittleTreehole",
+    icon: path.join(root, "apps/desktop/assets/treehole.ico"),
     platform: "win32",
     arch: "x64",
     overwrite: true,

@@ -1,7 +1,15 @@
 const fs = require("node:fs");
 const path = require("node:path");
 const assert = require("node:assert/strict");
-module.exports = async ({ app, main, pet, root }) => {
+module.exports = async ({
+  app,
+  main,
+  pet,
+  root,
+  background,
+  host,
+  backgroundStart,
+}) => {
   const out = path.join(root, "artifacts");
   fs.mkdirSync(out, { recursive: true });
   const errors = [];
@@ -15,6 +23,29 @@ module.exports = async ({ app, main, pet, root }) => {
           w.webContents.once("did-finish-load", resolve),
         );
     const run = (code) => main.webContents.executeJavaScript(code);
+    if (backgroundStart) {
+      assert.equal(main.isVisible(), false);
+      assert.equal(pet.isVisible(), false);
+    }
+    assert.equal(background.tray.isDestroyed(), false);
+    background.showMain();
+    main.close();
+    assert.equal(main.isDestroyed(), false);
+    assert.equal(main.isVisible(), false);
+    assert.equal(
+      host.list().every((m) => m.status === "running"),
+      true,
+    );
+    background.menu.getMenuItemById("show-main").click();
+    assert.equal(main.isVisible(), true);
+    const hidden = await run(`window.treehole.command('background')`);
+    assert.equal(hidden.ok, true);
+    assert.equal(main.isVisible(), false);
+    assert.equal(pet.isVisible(), false);
+    app.emit("second-instance");
+    assert.equal(main.isVisible(), true);
+    background.menu.getMenuItemById("show-pet").click();
+    assert.equal(pet.isVisible(), true);
     const result = await run(`(async()=>{
    const call=async(n,p)=>{const r=await window.treehole.command(n,p);if(!r.ok)throw Error(r.error.message);return r.data;};
    const initial=await call('snapshot');
@@ -74,6 +105,10 @@ module.exports = async ({ app, main, pet, root }) => {
             "界面导航",
             "渲染进程禁用 Node",
             "双窗口截图",
+            "真实托盘创建与菜单恢复",
+            "关闭工作台保留模块运行",
+            "后台 IPC 隐藏双窗口",
+            "重复启动恢复工作台事件",
           ],
           ...result,
         },
@@ -82,7 +117,7 @@ module.exports = async ({ app, main, pet, root }) => {
       ),
     );
     console.log("Electron smoke passed");
-    app.quit();
+    background.menu.getMenuItemById("quit").click();
   } catch (e) {
     fs.writeFileSync(path.join(out, "smoke-error.txt"), String(e.stack));
     console.error(e);

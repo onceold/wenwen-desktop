@@ -11,6 +11,7 @@ function status(text) {
 }
 function render(s) {
   state = s;
+  $(".version").textContent = `主体预览版 / ${s.version}`;
   $("#proactive-status").textContent = s.settings.proactiveEnabled
     ? "由规则控制主动开口"
     : "默认保持安静";
@@ -92,6 +93,7 @@ $("#preview").onclick = () =>
     status("小树洞向你打了个招呼");
   });
 $("#pet-toggle").onclick = () => act(() => command("pet", !state.petVisible));
+$("#background").onclick = () => act(() => command("background"));
 $("#settings-form").oninput = () => {
   dirty = true;
 };
