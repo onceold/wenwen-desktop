@@ -1,0 +1,130 @@
+const $ = (s) => document.querySelector(s);
+let state;
+let dirty = false;
+async function command(name, payload) {
+  const r = await window.treehole.command(name, payload);
+  if (!r.ok) throw Error(r.error.message);
+  return r.data;
+}
+function status(text) {
+  $("#save-status").textContent = text;
+}
+function render(s) {
+  state = s;
+  $("#proactive-status").textContent = s.settings.proactiveEnabled
+    ? "由规则控制主动开口"
+    : "默认保持安静";
+  $("#rule-reason").textContent = s.rule.reason;
+  $("#budget-count").textContent = s.usage.count;
+  $("#budget-limit").textContent = s.settings.dailyLimit;
+  $("#module-count").textContent =
+    `${s.modules.filter((m) => m.status === "running").length} 个模块运行中`;
+  $("#pet-toggle").textContent = s.petVisible ? "隐藏桌宠" : "显示桌宠";
+  $("#data-path").textContent = s.dataPath;
+  if (!dirty) {
+    const f = $("#settings-form");
+    for (const [k, v] of Object.entries(s.settings)) {
+      if (f.elements[k]) {
+        if (typeof v === "boolean") f.elements[k].checked = v;
+        else f.elements[k].value = v;
+      }
+    }
+  }
+  $("#module-list").replaceChildren(
+    ...s.modules.map((m) => {
+      const el = document.createElement("article");
+      el.className = "panel module-card";
+      const tag = document.createElement("span");
+      tag.className = "pill";
+      tag.textContent = {
+        running: "● 运行中",
+        stopped: "○ 已停用",
+        error: "! 加载失败",
+      }[m.status];
+      const title = document.createElement("h3");
+      title.textContent = m.name;
+      const desc = document.createElement("p");
+      desc.textContent = m.description;
+      const meta = document.createElement("p");
+      meta.textContent = `${m.id} · v${m.version} · 契约 v1`;
+      const b = document.createElement("button");
+      b.textContent = m.status === "running" ? "停用模块" : "启用模块";
+      b.onclick = () =>
+        act(async () => {
+          await command("module", {
+            id: m.id,
+            enabled: m.status !== "running",
+          });
+          status("模块状态已保存");
+        });
+      el.append(tag, title, desc, meta, b);
+      if (m.error) {
+        const p = document.createElement("p");
+        p.textContent = m.error;
+        el.append(p);
+      }
+      return el;
+    }),
+  );
+}
+async function act(fn) {
+  try {
+    await fn();
+  } catch (e) {
+    status(e.message);
+  }
+}
+for (const b of document.querySelectorAll("[data-view]"))
+  b.onclick = () => {
+    for (const v of document.querySelectorAll(".view"))
+      v.hidden = v.id !== b.dataset.view;
+    for (const n of document.querySelectorAll("nav button"))
+      n.classList.toggle("active", n.dataset.view === b.dataset.view);
+    $("#page-title").textContent = {
+      home: "给生活，留一处小树洞。",
+      modules: "一起长出，新的能力。",
+      settings: "陪伴的节奏，由你决定。",
+    }[b.dataset.view];
+  };
+$("#preview").onclick = () =>
+  act(async () => {
+    await command("preview");
+    status("小树洞向你打了个招呼");
+  });
+$("#pet-toggle").onclick = () => act(() => command("pet", !state.petVisible));
+$("#settings-form").oninput = () => {
+  dirty = true;
+};
+$("#settings-form").onsubmit = (e) => {
+  e.preventDefault();
+  act(async () => {
+    const f = e.target;
+    const p = { proactiveEnabled: f.elements.proactiveEnabled.checked };
+    for (const k of [
+      "dailyLimit",
+      "minIntervalMinutes",
+      "quietStart",
+      "quietEnd",
+    ])
+      p[k] = Number(f.elements[k].value);
+    const s = await command("settings", p);
+    dirty = false;
+    render(s);
+    status("设置已保存到本地");
+  });
+};
+$("#silent").onclick = () =>
+  act(async () => {
+    const d = new Date();
+    await command("settings", {
+      silentDay: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`,
+    });
+    status("今天会保持安静");
+  });
+$("#unsilent").onclick = () =>
+  act(async () => {
+    await command("settings", { silentDay: "" });
+    status("已取消今日静默");
+  });
+window.treehole.subscribe(render);
+act(async () => render(await command("snapshot")));

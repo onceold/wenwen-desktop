@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'"
+    />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>小树洞</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <aside>
+      <div class="brand">
+        <span class="brand-icon">♧</span
+        ><b>小树洞<small>LITTLE TREEHOLE</small></b>
+      </div>
+      <div class="nav-label">你的陪伴空间</div>
+      <nav>
+        <button class="active" data-view="home">◉　陪伴概览</button
+        ><button data-view="modules">▦　功能模块</button
+        ><button data-view="settings">☷　陪伴设置</button>
+      </nav>
+      <div class="sidebar-note">
+        <span class="dot"></span> 本地运行 · 由你掌控
+        <p>安静一点，也可以很温暖。</p>
+      </div>
+      <div class="version">主体预览版 / 0.1.0</div>
+    </aside>
+    <main>
+      <header>
+        <div>
+          <span class="eyebrow">A LITTLE SPACE FOR YOU</span>
+          <h1 id="page-title">给生活，留一处小树洞。</h1>
+        </div>
+        <span class="pill">● 离线陪伴可用</span>
+      </header>
+      <section id="home" class="view">
+        <div class="hero">
+          <div class="hero-copy">
+            <span class="tag">此刻 · 安静在场</span>
+            <h2>不必说什么，<br />我也会在这里。</h2>
+            <p>
+              忙碌的时候专注，休息的时候透口气。<br />你决定我们的陪伴节奏。
+            </p>
+            <div class="actions">
+              <button class="primary" id="preview">和小树洞打个招呼</button
+              ><button id="pet-toggle">隐藏桌宠</button>
+            </div>
+            <small>手动问候演示，不调用模型或麦克风</small>
+          </div>
+          <div class="scene">
+            <div class="orbit"></div>
+            <div class="leaf leaf-a"></div>
+            <div class="leaf leaf-b"></div>
+            <div class="creature">
+              <i class="sprout"></i>
+              <div class="face"><i></i><i></i></div>
+              <div class="mouth"></div>
+              <span class="cheek left"></span><span class="cheek right"></span>
+            </div>
+            <div class="ground"></div>
+            <div class="scene-caption">一小份，刚刚好的陪伴</div>
+          </div>
+        </div>
+        <div class="stats">
+          <article>
+            <span>主动陪伴</span
+            ><strong id="proactive-status">默认保持安静</strong
+            ><small id="rule-reason">正在读取规则</small>
+          </article>
+          <article>
+            <span>今日打扰预算</span
+            ><strong
+              ><b id="budget-count">0</b
+              ><em> / <span id="budget-limit">4</span> 次</em></strong
+            ><small>每次至少间隔 90 分钟</small>
+          </article>
+          <article>
+            <span>功能连接</span><strong id="module-count">—</strong
+            ><small>一个主体，逐步长出新能力</small>
+          </article>
+        </div>
+        <div class="lower">
+          <article class="panel">
+            <div class="panel-heading">
+              <h3>你始终拥有选择</h3>
+              <span>陪伴原则</span>
+            </div>
+            <div class="principle">
+              <span>01</span>
+              <div>
+                <b>想安静时，就安静</b>
+                <p>默认关闭主动开口，静默设置跨重启保留。</p>
+              </div>
+            </div>
+            <div class="principle">
+              <span>02</span>
+              <div>
+                <b>每次倾听，都先征求同意</b>
+                <p>当前版本不申请麦克风，也不会录音。</p>
+              </div>
+            </div>
+          </article>
+          <article class="panel roadmap">
+            <span class="eyebrow">GROWING SLOWLY</span>
+            <h3>小树洞正在慢慢长大</h3>
+            <p>
+              主体已就绪。语音、记忆和更自然的陪伴，<br />将作为独立模块陆续接入。
+            </p>
+            <button data-view="modules">查看模块进度 →</button>
+          </article>
+        </div>
+      </section>
+      <section id="modules" class="view" hidden>
+        <p class="section-intro">
+          各功能通过统一契约接入；启停不会影响其他模块。
+        </p>
+        <div id="module-list" class="module-grid"></div>
+        <article class="panel">
+          <h3>待接入能力</h3>
+          <p>
+            自主行动 · 规则调度 · LLM 决策 · 语音交互 · 记忆管理 · 对话回赠 ·
+            知乎检索
+          </p>
+          <p>这些能力尚未实现，当前不会发起联网请求或自动邀请。</p>
+        </article>
+      </section>
+      <section id="settings" class="view" hidden>
+        <form id="settings-form" class="panel settings-panel">
+          <h2>让陪伴适合你的节奏</h2>
+          <label class="switch-row"
+            ><span
+              ><b>允许主动开口</b
+              ><small
+                >开启后，后续自主行动模块仍须通过主体规则检查。</small
+              ></span
+            ><input type="checkbox" name="proactiveEnabled"
+          /></label>
+          <div class="form-grid">
+            <label
+              >每日最多打扰次数<input
+                name="dailyLimit"
+                type="number"
+                min="0"
+                max="4"
+                required /></label
+            ><label
+              >最小间隔（分钟）<input
+                name="minIntervalMinutes"
+                type="number"
+                min="90"
+                max="1440"
+                required /></label
+            ><label
+              >静默开始（小时）<input
+                name="quietStart"
+                type="number"
+                min="0"
+                max="23"
+                required /></label
+            ><label
+              >静默结束（小时）<input
+                name="quietEnd"
+                type="number"
+                min="0"
+                max="23"
+                required
+            /></label>
+          </div>
+          <p>相同开始与结束时间表示全天静默。按电脑本地日期计算每日预算。</p>
+          <div class="actions">
+            <button class="primary" type="submit">保存设置</button
+            ><button id="silent" type="button">今天保持安静</button
+            ><button id="unsilent" type="button">取消今日静默</button>
+          </div>
+        </form>
+        <article class="panel">
+          <h3>数据留在软件目录</h3>
+          <p id="data-path"></p>
+          <p>
+            设置、规则状态和不含对话正文的审计日志保存在本地；当前没有云端服务。
+          </p>
+        </article>
+      </section>
+      <footer>
+        <span>安静陪伴，不催促，也不打扰。</span
+        ><span id="save-status" role="status" aria-live="polite"
+          >主体已连接</span
+        >
+      </footer>
+    </main>
+    <script src="renderer.js"></script>
+  </body>
+</html>
