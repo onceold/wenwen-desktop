@@ -1,7 +1,7 @@
 {
   "name": "little-treehole",
   "productName": "小树洞",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "description": "小树洞模块化桌面陪伴主体雏形",
   "main": "apps/desktop/main.cjs",
@@ -10,7 +10,9 @@
     "test": "node --test tests/*.test.cjs",
     "smoke": "node scripts/start.cjs --smoke",
     "package": "node scripts/package.cjs",
-    "check": "prettier --check \"apps/**/*.{cjs,js,html,css}\" \"packages/**/*.{cjs,ts}\" \"scripts/*.cjs\" \"tests/*.cjs\" \"docs/*.md\" \"*.md\" package.json"
+    "check": "prettier --check \"apps/**/*.{cjs,js,html,css}\" \"packages/**/*.{cjs,ts}\" \"scripts/*.cjs\" \"tests/*.cjs\" \"docs/*.md\" \"*.md\" package.json",
+    "module:create": "node scripts/create-module.cjs",
+    "modules:check": "node scripts/validate-modules.cjs"
   },
   "devDependencies": {
     "@electron/packager": "20.3.0",

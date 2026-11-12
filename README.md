@@ -34,3 +34,5 @@ npm.cmd run package
 源码运行数据在 runtime，打包运行数据在 exe 旁的 runtime。缓存在 .cache，测试报告和截图在 artifacts。当前为便携目录模式，必须有目录写入权限。
 
 协作请阅读 docs 下的接口、交付模板与下一步开发步骤。源码交付包不包含依赖、缓存、运行数据；普通用户使用 Windows 雏形包，无需 Node。
+
+模块接入基线现为 0.2.0（API 1），参见 [模块接入指南](docs/模块接入指南.md)。

@@ -134,69 +134,7 @@ function checkAction(state, candidate, now = new Date()) {
     return deny("置信度不足或无效");
   return { allowed: true, reason: "硬规则检查通过" };
 }
-class ModuleHost {
-  constructor(context) {
-    this.context = context;
-    this.modules = new Map();
-  }
-  register(m) {
-    if (
-      !m ||
-      typeof m.id !== "string" ||
-      !/^[-a-z0-9]+$/.test(m.id) ||
-      this.modules.has(m.id)
-    )
-      throw Error("模块 ID 无效或重复");
-    if (m.apiVersion !== 1) throw Error("模块接口版本不兼容");
-    if (typeof m.start !== "function") throw Error("模块缺少 start 入口");
-    this.modules.set(m.id, {
-      module: m,
-      status: "stopped",
-      cleanup: null,
-      error: null,
-    });
-  }
-  list() {
-    return [...this.modules.values()].map(({ module: m, status, error }) => ({
-      id: m.id,
-      name: m.name,
-      version: m.version,
-      description: m.description,
-      status,
-      error,
-    }));
-  }
-  async enable(id) {
-    const x = this.modules.get(id);
-    if (!x) throw Error("未知模块");
-    if (x.status === "running") return;
-    try {
-      x.cleanup = await x.module.start(this.context(id));
-      x.status = "running";
-      x.error = null;
-    } catch (e) {
-      x.status = "error";
-      x.error = String(e.message);
-    }
-  }
-  async disable(id) {
-    const x = this.modules.get(id);
-    if (!x) throw Error("未知模块");
-    try {
-      if (x.cleanup) await x.cleanup();
-      x.status = "stopped";
-      x.error = null;
-    } catch (e) {
-      x.status = "error";
-      x.error = String(e.message);
-    } finally {
-      x.cleanup = null;
-    }
-  }
-  async stopAll() {
-    for (const id of this.modules.keys()) await this.disable(id);
-  }
-}
+const { ModuleHost } = require("./module-host.cjs");
 module.exports = {
   Store,
   ModuleHost,

@@ -10,6 +10,9 @@ const fs = require("node:fs");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const {
+  moduleStorage,
+} = require("../../packages/core-services/module-storage.cjs");
+const {
   Store,
   ModuleHost,
   checkAction,
@@ -103,6 +106,8 @@ function create(name, options) {
 function submit(id, c) {
   if (!host.list().some((m) => m.id === id && m.status === "running"))
     return { allowed: false, reason: "模块未运行" };
+  if (!c || typeof c !== "object" || Array.isArray(c))
+    return { allowed: false, reason: "候选动作无效" };
   if (
     c.text !== undefined &&
     (typeof c.text !== "string" || c.text.length > 120)
@@ -136,6 +141,7 @@ async function start() {
   store = new Store(data);
   host = new ModuleHost((id) => ({
     apiVersion: 1,
+    storage: moduleStorage(data, id),
     settings: { get: () => structuredClone(store.state.settings) },
     policy: { check: (c) => checkAction(store.state, c) },
     actions: { submit: (c) => submit(id, c) },
@@ -164,8 +170,7 @@ async function start() {
   }));
   for (const m of require("../../packages/modules/registry.cjs"))
     host.register(m);
-  for (const m of host.list())
-    if (!store.state.disabledModules.includes(m.id)) await host.enable(m.id);
+  await host.startAll(store.state.disabledModules);
   session.defaultSession.setPermissionRequestHandler(
     (_wc, _permission, callback) => callback(false),
   );

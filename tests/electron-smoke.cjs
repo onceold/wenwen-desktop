@@ -42,6 +42,9 @@ module.exports = async ({ app, main, pet, root }) => {
     assert.equal(result.visible, true);
     assert.equal(result.nodeUnavailable, true);
     console.log("IPC and UI checks passed");
+    main.restore();
+    main.show();
+    main.focus();
     await new Promise((resolve) => setTimeout(resolve, 1000));
     fs.writeFileSync(
       path.join(out, "settings.png"),
