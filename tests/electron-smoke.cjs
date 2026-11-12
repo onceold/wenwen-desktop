@@ -22,6 +22,16 @@ module.exports = async ({
         await new Promise((resolve) =>
           w.webContents.once("did-finish-load", resolve),
         );
+    const transparent = await pet.webContents.executeJavaScript(`({
+      root:getComputedStyle(document.documentElement).backgroundColor,
+      body:getComputedStyle(document.body).backgroundColor
+    })`);
+    assert.equal(transparent.root, "rgba(0, 0, 0, 0)");
+    assert.equal(transparent.body, "rgba(0, 0, 0, 0)");
+    const petImage = await pet.webContents.capturePage();
+    const pixels = petImage.toBitmap();
+    assert.equal(pixels[3], 0, "桌宠窗口左上角必须完全透明");
+    assert.equal(pixels[pixels.length - 1], 0, "桌宠窗口右下角必须完全透明");
     const run = (code) => main.webContents.executeJavaScript(code);
     if (backgroundStart) {
       assert.equal(main.isVisible(), false);

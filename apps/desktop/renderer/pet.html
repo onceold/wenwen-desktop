@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="pet-document">
   <head>
     <meta charset="UTF-8" />
     <meta
@@ -14,16 +14,18 @@
       <div class="pet-bubble" id="bubble" role="status" hidden>
         我在这里，安静陪着你。
       </div>
-      <div class="creature">
+      <div class="creature" title="拖动我调整位置；移入下方可打开工作台">
         <i class="sprout"></i>
         <div class="face"><i></i><i></i></div>
         <div class="mouth"></div>
         <span class="cheek left"></span><span class="cheek right"></span>
       </div>
-      <label class="pet-motion"
-        ><input type="checkbox" id="motion" /> 减少动态效果</label
-      >
-      <button class="pet-open" id="open">打开陪伴工作台</button>
+      <div class="pet-tools">
+        <label class="pet-motion"
+          ><input type="checkbox" id="motion" /> 减少动态效果</label
+        >
+        <button class="pet-open" id="open">打开陪伴工作台</button>
+      </div>
     </div>
     <script src="pet.js"></script>
   </body>

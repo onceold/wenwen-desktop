@@ -563,3 +563,56 @@ body.pet-body {
     transform: scale(0.69, 0.75) translateY(-5px);
   }
 }
+
+/* 独立桌宠画布：根元素也须透明，不能只清空 body。 */
+html.pet-document,
+html.pet-document body {
+  background: transparent;
+}
+.pet-document .pet-stage {
+  -webkit-app-region: no-drag;
+}
+.pet-document .creature {
+  -webkit-app-region: drag;
+  width: 142px;
+  height: 150px;
+  border-radius: 48% 48% 42% 42%;
+  background: radial-gradient(circle at 36% 25%, #c4d99b, #91b46a 80%);
+  box-shadow: inset -6px -7px 0 #7e9d4b40;
+}
+.pet-document .creature::before,
+.pet-document .creature::after {
+  content: "";
+  position: absolute;
+  bottom: -7px;
+  width: 35px;
+  height: 21px;
+  border-radius: 50%;
+  background: #91b46a;
+}
+.pet-document .creature::before {
+  left: 18px;
+}
+.pet-document .creature::after {
+  right: 18px;
+}
+.pet-document .face {
+  left: 39px;
+}
+.pet-document .mouth {
+  left: 66px;
+}
+.pet-document .sprout {
+  left: 69px;
+}
+.pet-tools {
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+.pet-stage:hover .pet-tools,
+.pet-tools:focus-within {
+  opacity: 1;
+}
+.pet-document .pet-bubble {
+  z-index: 3;
+}
