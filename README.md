@@ -2,6 +2,8 @@
 
 Git 发布标签：`v0.1.0`。协作、版本标记及历史恢复见 [Git 与版本管理](docs/Git与版本管理.md)。
 
+每次修改后的必做流程见 [项目操作手册](docs/操作手册.md)，执行规则同时记录于根目录 AGENTS.md。
+
 Windows x64 Electron 桌面程序。双击 `启动小树洞.cmd` 体验。
 独立运行版：`dist/LittleTreehole-win32-x64/LittleTreehole.exe`。保留同目录全部文件，不能只复制 exe。关闭工作台即退出软件。
 
