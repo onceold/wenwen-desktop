@@ -783,3 +783,76 @@ html.pet-document body {
   height: 240px;
   object-fit: contain;
 }
+
+/* 四列三行姿态帧：上跑动、中爬行、下后腿挠耳。 */
+.wenwen-animal {
+  display: none;
+  position: absolute;
+  inset: 0;
+  background-image: url("wenwen-animal.png");
+  background-size: 400% 300%;
+  background-repeat: no-repeat;
+  pointer-events: none;
+}
+.pet-body:is([data-mode="run"], [data-mode="crawl"], [data-mode="scratch"])
+  .wenwen {
+  animation: none;
+}
+.pet-body:is([data-mode="run"], [data-mode="crawl"], [data-mode="scratch"])
+  .wenwen
+  img {
+  opacity: 0;
+}
+.pet-body:is([data-mode="run"], [data-mode="crawl"], [data-mode="scratch"])
+  .wenwen-animal {
+  display: block;
+  animation: animal-frames 0.6s steps(1, end) infinite;
+  background-position-y: 0%;
+}
+.pet-body[data-mode="crawl"] .wenwen-animal {
+  background-position-y: 50%;
+  animation-duration: 1.6s;
+}
+.pet-body[data-mode="scratch"] .wenwen-animal {
+  background-position-y: 100%;
+  animation-duration: 1.2s;
+}
+@keyframes animal-frames {
+  0% {
+    background-position-x: 0%;
+  }
+  25% {
+    background-position-x: 33.333333%;
+  }
+  50% {
+    background-position-x: 66.666667%;
+  }
+  75% {
+    background-position-x: 100%;
+  }
+}
+.pet-body:is(.reduced-motion, .paused) .wenwen-animal {
+  display: none;
+}
+.pet-body:is(.reduced-motion, .paused) .wenwen .wenwen-awake {
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .pet-body .wenwen-animal {
+    display: none;
+  }
+  .pet-body .wenwen .wenwen-awake {
+    opacity: 1;
+  }
+  .pet-body .wenwen .wenwen-rest {
+    opacity: 0;
+  }
+}
+
+.sprite-filters {
+  position: absolute;
+  pointer-events: none;
+}
+.wenwen-animal {
+  filter: url(#sprite-alpha);
+}

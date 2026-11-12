@@ -98,7 +98,7 @@ test("host validates optional animation mode", async () => {
   assert.equal(
     h.evaluate("autonomy", {
       purpose: "presence",
-      sample: 0.75,
+      sample: 0.6,
       idleSeconds: 0,
       hour: 12,
     }).mode,

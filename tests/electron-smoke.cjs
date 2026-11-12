@@ -123,6 +123,9 @@ module.exports = async ({
       "sway",
       "stretch",
       "hop",
+      "run",
+      "crawl",
+      "scratch",
       "rest",
     ]) {
       const selected = await run(
@@ -139,6 +142,40 @@ module.exports = async ({
         mode,
       );
     }
+    for (const animalMode of ["run", "crawl", "scratch"]) {
+      await run(`window.treehole.command('pet-mode','${animalMode}')`);
+      const frame = await pet.webContents.executeJavaScript(`(async()=>{
+        const deadline=Date.now()+2000;while(document.body.dataset.mode!=='${animalMode}'&&Date.now()<deadline)await new Promise(r=>setTimeout(r,20));
+        const sheet=document.querySelector('.wenwen-animal');
+        const image=new Image();image.src='wenwen-animal.png';await image.decode();
+        const style=getComputedStyle(sheet);const before=style.backgroundPositionX;
+        await new Promise(r=>setTimeout(r,450));
+        return {loaded:image.naturalWidth>0,display:style.display,animation:style.animationName,before,after:getComputedStyle(sheet).backgroundPositionX};
+      })()`);
+      assert.equal(frame.loaded, true);
+      assert.equal(frame.display, "block");
+      assert.equal(frame.animation, "animal-frames");
+      assert.notEqual(frame.before, frame.after);
+      await new Promise((r) => setTimeout(r, 100));
+      fs.writeFileSync(
+        path.join(out, "wenwen-" + animalMode + ".png"),
+        (await pet.webContents.capturePage()).toPNG(),
+      );
+      await pet.webContents.executeJavaScript(
+        `document.querySelector('#motion').click()`,
+      );
+      assert.equal(
+        await pet.webContents.executeJavaScript(
+          `getComputedStyle(document.querySelector('.wenwen-animal')).display`,
+        ),
+        "none",
+      );
+      await pet.webContents.executeJavaScript(
+        `document.querySelector('#motion').click()`,
+      );
+    }
+    await run(`window.treehole.command('pet-mode','rest')`);
+    await new Promise((r) => setTimeout(r, 100));
     assert.equal(
       await pet.webContents.executeJavaScript(
         `getComputedStyle(document.querySelector('.wenwen-rest')).opacity`,

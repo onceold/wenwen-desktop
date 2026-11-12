@@ -12,20 +12,21 @@ function decide(input) {
       input.hour > 23
     )
       return nothing;
+    const choices = [
+      [0.28, "idle"],
+      [0.42, "blink"],
+      [0.56, "gaze"],
+      [0.68, "sway"],
+      [0.78, "stretch"],
+      [0.84, "hop"],
+      [0.9, "run"],
+      [0.95, "crawl"],
+      [1, "scratch"],
+    ];
     const mode =
       input.idleSeconds >= 900 || input.hour < 7
         ? "rest"
-        : input.sample < 0.35
-          ? "idle"
-          : input.sample < 0.5
-            ? "blink"
-            : input.sample < 0.68
-              ? "gaze"
-              : input.sample < 0.82
-                ? "sway"
-                : input.sample < 0.94
-                  ? "stretch"
-                  : "hop";
+        : choices.find(([ceiling]) => input.sample < ceiling)[1];
     return { action: "idle_animation", confidence: 1, mode };
   }
   if (

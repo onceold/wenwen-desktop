@@ -6,6 +6,9 @@ const modes = Object.freeze([
   "stretch",
   "hop",
   "rest",
+  "run",
+  "crawl",
+  "scratch",
 ]);
 class PresenceCycle {
   constructor(evaluate) {
@@ -50,7 +53,15 @@ class PresenceCycle {
         candidate?.action === "idle_animation" && modes.includes(candidate.mode)
           ? candidate.mode
           : "idle";
-      this.nextAt = now + (this.mode === "rest" ? 30000 : 8000);
+      this.nextAt =
+        now +
+        (this.mode === "rest"
+          ? 30000
+          : this.mode === "run"
+            ? 4000
+            : ["crawl", "scratch"].includes(this.mode)
+              ? 6000
+              : 8000);
     }
     return this.mode;
   }

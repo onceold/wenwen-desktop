@@ -3,8 +3,8 @@ module.exports = {
   id: "autonomy",
   name: "自主行动",
   description:
-    "离线自由表现：眨眼、张望、摇摆、伸展、小跳和休息；主动邀请待调度接入。",
-  version: "0.2.0",
+    "离线自由表现：眨眼、张望、摇摆、伸展、小跳、跑动、爬行、挠头和休息；主动邀请待调度接入。",
+  version: "0.3.0",
   apiVersion: 1,
   permissions: [],
   requires: [],

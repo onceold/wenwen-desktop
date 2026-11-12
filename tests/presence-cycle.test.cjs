@@ -6,14 +6,24 @@ const {
 } = require("../packages/core-services/presence-cycle.cjs");
 test("presence decision selects safe local modes without proactive permission", () => {
   const modes = new Set();
-  for (const sample of [0, 0.4, 0.6, 0.75, 0.88, 0.97]) {
+  for (const sample of [0.1, 0.35, 0.5, 0.6, 0.72, 0.8, 0.87, 0.93, 0.98]) {
     const c = decide({ purpose: "presence", sample, idleSeconds: 0, hour: 12 });
     assert.equal(c.action, "idle_animation");
     modes.add(c.mode);
   }
   assert.deepEqual(
     [...modes].sort(),
-    ["blink", "gaze", "hop", "idle", "stretch", "sway"].sort(),
+    [
+      "blink",
+      "gaze",
+      "hop",
+      "idle",
+      "stretch",
+      "sway",
+      "run",
+      "crawl",
+      "scratch",
+    ].sort(),
   );
   assert.equal(
     decide({ purpose: "presence", sample: 0.5, idleSeconds: 1000, hour: 12 })
@@ -55,4 +65,22 @@ test("presence cycle throttles transitions and resets on hiding, pause and clock
   assert.equal(cycle.tick({ ...input, now: 200 }), "rest");
   assert.throws(() => cycle.choose("execute", 200));
   assert.equal(cycle.tick({ ...input, now: NaN }), "idle");
+});
+
+test("animal modes support manual selection and automatic expiry", () => {
+  for (const mode of ["run", "crawl", "scratch"]) {
+    const cycle = new PresenceCycle(() => ({ action: "idle_animation", mode }));
+    const input = {
+      visible: true,
+      enabled: true,
+      now: 1000,
+      idleSeconds: 0,
+      hour: 12,
+    };
+    assert.equal(cycle.tick(input), mode);
+    assert.equal(cycle.nextAt, 1000 + (mode === "run" ? 4000 : 6000));
+    cycle.choose(mode, 1000);
+    assert.equal(cycle.tick({ ...input, now: 2000 }), mode);
+    assert.equal(cycle.tick({ ...input, enabled: false, now: 3000 }), "idle");
+  }
 });

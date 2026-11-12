@@ -10,6 +10,15 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body class="pet-body">
+    <svg width="0" height="0" aria-hidden="true" class="sprite-filters">
+      <defs>
+        <filter id="sprite-alpha" color-interpolation-filters="sRGB">
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="1.333333" intercept="-0.333333" />
+          </feComponentTransfer>
+        </filter>
+      </defs>
+    </svg>
     <div class="pet-stage">
       <div class="pet-bubble" id="bubble" role="status" hidden>
         我在这里，安静陪着你。
@@ -28,6 +37,7 @@
           aria-hidden="true"
           draggable="false"
         />
+        <div class="wenwen-animal" aria-hidden="true"></div>
       </div>
       <div class="pet-tools">
         <label class="pet-mode"
@@ -40,6 +50,9 @@
             <option value="sway">摇摆</option>
             <option value="stretch">伸展</option>
             <option value="hop">小跳</option>
+            <option value="run">跑动</option>
+            <option value="crawl">爬行</option>
+            <option value="scratch">挠头</option>
             <option value="rest">休息</option>
           </select>
         </label>

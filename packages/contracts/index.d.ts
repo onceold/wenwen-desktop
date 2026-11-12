@@ -79,7 +79,16 @@ export interface PetState {
 }
 
 export type PresenceMode =
-  "idle" | "blink" | "gaze" | "sway" | "stretch" | "hop" | "rest";
+  | "idle"
+  | "blink"
+  | "gaze"
+  | "sway"
+  | "stretch"
+  | "hop"
+  | "rest"
+  | "run"
+  | "crawl"
+  | "scratch";
 export interface DecisionInput {
   purpose?: "presence";
   sample?: number;
