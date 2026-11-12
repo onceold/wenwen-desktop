@@ -72,7 +72,36 @@ module.exports = async ({
     );
     assert.equal(result.visible, true);
     assert.equal(result.nodeUnavailable, true);
-    console.log("IPC and UI checks passed");
+    await run(
+      `window.treehole.command('module',{id:'pet-presence',enabled:false})`,
+    );
+    const paused = await pet.webContents.executeJavaScript(
+      `window.treehole.command('snapshot').then(r=>r.data.petState)`,
+    );
+    assert.equal(paused.active, false);
+    assert.equal(paused.text, "");
+    await run(
+      `window.treehole.command('module',{id:'pet-presence',enabled:true})`,
+    );
+    await run(`window.treehole.command('preview')`);
+    const presence = await pet.webContents.executeJavaScript(
+      `window.treehole.command('snapshot').then(r=>r.data.petState)`,
+    );
+    assert.equal(presence.mode, "bubble");
+    assert.equal(presence.active, true);
+    await pet.webContents.executeJavaScript(
+      `document.querySelector('#motion').click()`,
+    );
+    assert.equal(
+      await pet.webContents.executeJavaScript(
+        `document.body.classList.contains('reduced-motion')`,
+      ),
+      true,
+    );
+    await pet.webContents.executeJavaScript(
+      `document.querySelector('#motion').click()`,
+    );
+    console.log("IPC, pet lifecycle and UI checks passed");
     main.restore();
     main.show();
     main.focus();

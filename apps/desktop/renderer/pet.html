@@ -11,13 +11,18 @@
   </head>
   <body class="pet-body">
     <div class="pet-stage">
-      <div class="pet-bubble" id="bubble">我在这里，安静陪着你。</div>
+      <div class="pet-bubble" id="bubble" role="status" hidden>
+        我在这里，安静陪着你。
+      </div>
       <div class="creature">
         <i class="sprout"></i>
         <div class="face"><i></i><i></i></div>
         <div class="mouth"></div>
         <span class="cheek left"></span><span class="cheek right"></span>
       </div>
+      <label class="pet-motion"
+        ><input type="checkbox" id="motion" /> 减少动态效果</label
+      >
       <button class="pet-open" id="open">打开陪伴工作台</button>
     </div>
     <script src="pet.js"></script>

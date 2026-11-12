@@ -533,3 +533,33 @@ body.pet-body {
   animation: none;
   filter: saturate(0.2);
 }
+
+.pet-bubble[hidden] {
+  display: none;
+}
+.pet-motion {
+  position: absolute;
+  bottom: 40px;
+  z-index: 2;
+  background: #fcfff3;
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 10px;
+  -webkit-app-region: no-drag;
+}
+.pet-body.reduced-motion *,
+.pet-body.paused * {
+  animation: none !important;
+  transition: none !important;
+}
+.pet-body[data-mode="stretch"] .creature {
+  animation: pet-stretch 3s ease-in-out infinite;
+}
+.pet-body[data-mode="gaze"] .face {
+  transform: translateX(7px);
+}
+@keyframes pet-stretch {
+  50% {
+    transform: scale(0.69, 0.75) translateY(-5px);
+  }
+}

@@ -67,3 +67,10 @@ export type ModulePermission =
   | "storage";
 export type JsonValue =
   null | boolean | number | string | JsonValue[] | { [key: string]: JsonValue };
+
+/** 主体生成的只读快照；pet.changed 仅订阅，无任意模块发布权限。 */
+export interface PetState {
+  mode: "idle" | "stretch" | "gaze" | "bubble";
+  text: string;
+  active: boolean;
+}

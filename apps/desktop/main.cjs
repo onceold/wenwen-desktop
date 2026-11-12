@@ -8,6 +8,10 @@ const {
   Tray,
   Menu,
 } = require("electron");
+const {
+  PetState,
+  visiblePosition,
+} = require("../../packages/core-services/pet-state.cjs");
 const { BackgroundRuntime } = require("./background.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -64,7 +68,12 @@ let main,
   quitting = false,
   queue = Promise.resolve();
 const bus = new EventEmitter();
-let bubble = "我在这里，安静陪着你。";
+const petState = new PetState((state) => {
+  bus.emit("pet.changed", structuredClone(state));
+  if (host && store) publish();
+});
+let petTick, positionTimer;
+
 const html = (name) => path.join(__dirname, "renderer", name + ".html");
 function snapshot() {
   const now = new Date();
@@ -81,7 +90,8 @@ function snapshot() {
             ignored: 0,
           },
     modules: host.list(),
-    bubble,
+    bubble: petState.get().text,
+    petState: petState.get(),
     petVisible: !!pet && !pet.isDestroyed() && pet.isVisible(),
     rule: checkAction(store.state, { action: "soft_nudge", confidence: 1 }),
     dataPath: data,
@@ -123,6 +133,14 @@ function submit(id, c) {
     (typeof c.text !== "string" || c.text.length > 120)
   )
     return { allowed: false, reason: "文案过长或无效" };
+  if (
+    !["nothing", "idle_animation"].includes(c.action) &&
+    (!pet?.isVisible() ||
+      !host
+        .list()
+        .some((m) => m.id === "pet-presence" && m.status === "running"))
+  )
+    return { allowed: false, reason: "桌宠未展示" };
   const result = checkAction(store.state, c);
   store.audit("action.checked", {
     module: id,
@@ -142,7 +160,7 @@ function submit(id, c) {
         store.state.usage.day === dayOf(now) ? store.state.usage.ignored : 0,
     };
     store.save();
-    bubble = c.text || "要不要站起来活动一下？";
+    petState.say(c.text || "要不要站起来活动一下？");
     publish();
   }
   return result;
@@ -181,6 +199,9 @@ async function start() {
   for (const m of require("../../packages/modules/registry.cjs"))
     host.register(m);
   await host.startAll(store.state.disabledModules);
+  petState.setActive(
+    host.list().some((m) => m.id === "pet-presence" && m.status === "running"),
+  );
   session.defaultSession.setPermissionRequestHandler(
     (_wc, _permission, callback) => callback(false),
   );
@@ -194,12 +215,19 @@ async function start() {
     backgroundColor: "#f5f5ef",
     title: "小树洞 · 陪伴工作台",
   });
-  const area = screen.getPrimaryDisplay().workArea;
+  const areas = () =>
+    [
+      screen.getPrimaryDisplay(),
+      ...screen
+        .getAllDisplays()
+        .filter((d) => d.id !== screen.getPrimaryDisplay().id),
+    ].map((d) => d.workArea);
+  const positionStore = moduleStorage(data, "host-pet-window");
+  const position = visiblePosition(positionStore.get("position"), areas());
   pet = create("pet", {
     width: 230,
     height: 270,
-    x: area.x + area.width - 250,
-    y: area.y + area.height - 290,
+    ...position,
     transparent: true,
     frame: false,
     resizable: false,
@@ -208,6 +236,51 @@ async function start() {
     focusable: false,
     show: false,
   });
+  const savePosition = () => {
+    if (!pet || pet.isDestroyed()) return;
+    const [x, y] = pet.getPosition();
+    try {
+      positionStore.set("position", { x, y });
+    } catch {
+      store.audit("pet.position.save.failed");
+    }
+  };
+  pet.on("moved", () => {
+    clearTimeout(positionTimer);
+    positionTimer = setTimeout(savePosition, 300);
+  });
+  const repairPosition = () => {
+    if (!pet || pet.isDestroyed()) return;
+    const [x, y] = pet.getPosition();
+    const next = visiblePosition({ x, y }, areas());
+    pet.setPosition(next.x, next.y);
+  };
+  for (const event of [
+    "display-added",
+    "display-removed",
+    "display-metrics-changed",
+  ])
+    screen.on(event, repairPosition);
+  app.once("will-quit", () => {
+    clearTimeout(positionTimer);
+    savePosition();
+    for (const event of [
+      "display-added",
+      "display-removed",
+      "display-metrics-changed",
+    ])
+      screen.off(event, repairPosition);
+  });
+  petTick = setInterval(() => {
+    const active = host
+      .list()
+      .some((m) => m.id === "pet-presence" && m.status === "running");
+    if (petState.active !== active) petState.setActive(active);
+    if (active && pet?.isVisible()) {
+      const phase = Math.floor(Date.now() / 6000) % 10;
+      petState.set(phase === 8 ? "stretch" : phase === 9 ? "gaze" : "idle");
+    }
+  }, 1000);
   pet.once("ready-to-show", () => {
     if (!backgroundStart) pet.showInactive();
   });
@@ -261,6 +334,11 @@ async function start() {
               .filter((m) => m.status !== "running")
               .map((m) => m.id);
             store.save();
+            petState.setActive(
+              host
+                .list()
+                .some((m) => m.id === "pet-presence" && m.status === "running"),
+            );
             break;
           case "pet":
             if (typeof payload !== "boolean") throw Error("窗口参数无效");
@@ -276,7 +354,7 @@ async function start() {
                 .some((m) => m.id === "pet-presence" && m.status === "running")
             )
               throw Error("请先启用桌宠在场模块");
-            bubble = "你好呀，今天也慢慢来。";
+            petState.say("你好呀，今天也慢慢来。");
             break;
           case "check":
             return {
@@ -330,6 +408,7 @@ app.on("before-quit", (event) => {
   if (quitting || !host) return;
   event.preventDefault();
   quitting = true;
+  clearInterval(petTick);
   background?.dispose();
   host.stopAll().finally(() => app.quit());
 });
