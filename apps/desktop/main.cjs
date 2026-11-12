@@ -77,9 +77,14 @@ const petState = new PetState((state) => {
   bus.emit("pet.changed", structuredClone(state));
   if (host && store) publish();
 });
-const { travelStep } = require("../../packages/core-services/pet-travel.cjs");
+const {
+  travelStep,
+  groundPosition,
+  dragPosition,
+} = require("../../packages/core-services/pet-travel.cjs");
 let petTick, positionTimer, travelTick;
 let travel = { direction: -1, phase: "idle" };
+let dragging = null;
 let travelBlocked = false,
   travelMode,
   travelX,
@@ -293,6 +298,25 @@ async function start() {
   travelTick = setInterval(() => {
     const now = Date.now();
     const state = petState.get();
+    if (pet && !pet.isDestroyed() && pet.isVisible() && dragging) {
+      const next = dragPosition(
+        dragging.origin,
+        dragging.cursor,
+        screen.getCursorScreenPoint(),
+        areas(),
+      );
+      pet.setPosition(next.x, next.y);
+      travelAt = now;
+      return;
+    }
+    if (pet && !pet.isDestroyed() && pet.isVisible()) {
+      const b = pet.getBounds();
+      const y = groundPosition(
+        screen.getDisplayMatching(b).workArea,
+        state.mode,
+      );
+      if (b.y !== y) pet.setPosition(b.x, y);
+    }
     const enabled =
       pet &&
       !pet.isDestroyed() &&
@@ -377,6 +401,7 @@ async function start() {
   });
   background.start();
   pet.on("hide", () => {
+    dragging = null;
     presence.reset();
     resetTravel();
     petState.set("idle");
@@ -434,6 +459,20 @@ async function start() {
                 .list()
                 .some((m) => m.id === "pet-presence" && m.status === "running"),
             );
+            break;
+          case "pet-drag":
+            if (sender !== pet || typeof payload !== "boolean")
+              throw Error("拖动参数无效");
+            if (payload && pet.isVisible()) {
+              dragging = {
+                origin: pet.getBounds(),
+                cursor: screen.getCursorScreenPoint(),
+              };
+              resetTravel();
+            } else {
+              dragging = null;
+              resetTravel();
+            }
             break;
           case "pet-motion-blocked":
             if (sender !== pet || typeof payload !== "boolean")

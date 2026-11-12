@@ -62,3 +62,28 @@ document
   .querySelector(".pet-stage")
   .addEventListener("mouseleave", syncMotionBlock);
 syncMotionBlock();
+
+const draggablePet = document.querySelector(".wenwen");
+let dragPointer;
+draggablePet.addEventListener("pointerdown", (event) => {
+  if (event.button !== 0 || dragPointer !== undefined) return;
+  event.preventDefault();
+  dragPointer = event.pointerId;
+  draggablePet.setPointerCapture(event.pointerId);
+  document.body.classList.add("dragging");
+  window.treehole.command("pet-drag", true);
+});
+function finishDrag() {
+  if (dragPointer === undefined) return;
+  const pointer = dragPointer;
+  dragPointer = undefined;
+  if (draggablePet.hasPointerCapture(pointer))
+    draggablePet.releasePointerCapture(pointer);
+  document.body.classList.remove("dragging");
+  window.treehole.command("pet-drag", false);
+  syncMotionBlock();
+}
+draggablePet.addEventListener("pointerup", finishDrag);
+draggablePet.addEventListener("pointercancel", finishDrag);
+draggablePet.addEventListener("lostpointercapture", finishDrag);
+window.addEventListener("blur", finishDrag);

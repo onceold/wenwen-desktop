@@ -884,3 +884,17 @@ html.pet-document body {
     scale: 1;
   }
 }
+
+.pet-document .wenwen {
+  -webkit-app-region: no-drag;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+.pet-document .dragging .wenwen {
+  cursor: grabbing;
+  animation: none;
+}
+.pet-document .dragging .wenwen-animal {
+  animation-play-state: paused;
+}

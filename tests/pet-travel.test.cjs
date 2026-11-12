@@ -22,3 +22,32 @@ test("travel handles narrow screens and caps delayed ticks", () => {
   assert.equal(travelStep(10, 1, { x: 0, width: 100 }, 230, 0.03).x, 0);
   assert.ok(travelStep(300, 1, { x: 0, width: 1920 }, 230, 10).x <= 314);
 });
+const {
+  groundPosition,
+  dragPosition,
+} = require("../packages/core-services/pet-travel.cjs");
+test("ground uses work-area bottom including negative display coordinates", () => {
+  assert.equal(groundPosition({ y: 0, height: 1040 }, "run"), 807);
+  assert.equal(groundPosition({ y: -900, height: 860 }, "idle"), -285);
+});
+test("drag follows cursor delta and clamps to a visible display", () => {
+  const areas = [{ x: 0, y: 0, width: 1920, height: 1040 }];
+  assert.deepEqual(
+    dragPosition(
+      { x: 200, y: 300 },
+      { x: 400, y: 400 },
+      { x: 450, y: 430 },
+      areas,
+    ),
+    { x: 250, y: 330 },
+  );
+  assert.deepEqual(
+    dragPosition(
+      { x: 200, y: 300 },
+      { x: 400, y: 400 },
+      { x: -9999, y: -9999 },
+      areas,
+    ),
+    { x: 0, y: 0 },
+  );
+});

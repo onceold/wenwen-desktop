@@ -8,4 +8,18 @@ function travelStep(x, direction, area, width, seconds) {
   const stopped = distance <= 1 || next <= min || next >= max;
   return { x: stopped ? (direction < 0 ? min : max) : next, stopped };
 }
-module.exports = { travelStep };
+// 素材可见脚底在窗口内的基线；不以透明窗口底边作为脚底。
+function groundPosition(area, mode) {
+  const foot = ["run", "crawl"].includes(mode) ? 233 : 245;
+  return Math.round(Math.max(area.y, area.y + area.height - foot));
+}
+function dragPosition(origin, start, cursor, areas) {
+  return require("./pet-state.cjs").visiblePosition(
+    {
+      x: origin.x + cursor.x - start.x,
+      y: origin.y + cursor.y - start.y,
+    },
+    areas,
+  );
+}
+module.exports = { travelStep, groundPosition, dragPosition };

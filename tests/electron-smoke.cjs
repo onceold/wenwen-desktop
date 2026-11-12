@@ -115,6 +115,37 @@ module.exports = async ({
       `Array.from(document.querySelectorAll('.wenwen img')).every(img=>img.complete&&img.naturalWidth>0)`,
     );
     assert.equal(loaded, true, "问问两帧图片应加载成功");
+    assert.equal(
+      await pet.webContents.executeJavaScript(
+        `getComputedStyle(document.querySelector('.wenwen')).getPropertyValue('-webkit-app-region')`,
+      ),
+      "no-drag",
+    );
+    const petCommand = (name, value) =>
+      pet.webContents.executeJavaScript(
+        `window.treehole.command(${JSON.stringify(name)},${JSON.stringify(value)})`,
+      );
+    assert.equal((await petCommand("pet-drag", true)).ok, true);
+    const dragY = pet.getPosition()[1] - 80;
+    pet.setPosition(pet.getPosition()[0], dragY);
+    assert.equal((await petCommand("pet-drag", false)).ok, true);
+    await new Promise((r) => setTimeout(r, 120));
+    const groundArea = require("electron").screen.getDisplayMatching(
+      pet.getBounds(),
+    ).workArea;
+    const groundMode = (await run(`window.treehole.command('snapshot')`)).data
+      .petState.mode;
+    assert.equal(
+      pet.getPosition()[1],
+      require("../packages/core-services/pet-travel.cjs").groundPosition(
+        groundArea,
+        groundMode,
+      ),
+    );
+    assert.equal(
+      (await run(`window.treehole.command('pet-drag',true)`)).ok,
+      false,
+    );
     // 实际原生窗口移动、双向边缘停步与减少动态效果。
     const area = require("electron").screen.getDisplayMatching(
       pet.getBounds(),
@@ -131,6 +162,7 @@ module.exports = async ({
       );
       await run(`window.treehole.command('pet-mode','run')`);
       await new Promise((r) => setTimeout(r, 150));
+      assert.equal(pet.getPosition()[1], area.y + area.height - 233);
       const startX = pet.getPosition()[0];
       await new Promise((r) => setTimeout(r, 200));
       assert.ok(
