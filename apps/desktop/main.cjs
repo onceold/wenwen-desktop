@@ -78,6 +78,7 @@ const petState = new PetState((state) => {
   if (host && store) publish();
 });
 const {
+  movePetWindow,
   travelStep,
   groundPosition,
   dragPosition,
@@ -277,7 +278,7 @@ async function start() {
     if (!pet || pet.isDestroyed()) return;
     const [x, y] = pet.getPosition();
     const next = visiblePosition({ x, y }, areas());
-    pet.setPosition(next.x, next.y);
+    movePetWindow(pet, next.x, next.y);
   };
   for (const event of [
     "display-added",
@@ -305,7 +306,7 @@ async function start() {
         screen.getCursorScreenPoint(),
         areas(),
       );
-      pet.setPosition(next.x, next.y);
+      movePetWindow(pet, next.x, next.y);
       travelAt = now;
       return;
     }
@@ -315,7 +316,7 @@ async function start() {
         screen.getDisplayMatching(b).workArea,
         state.mode,
       );
-      if (b.y !== y) pet.setPosition(b.x, y);
+      if (b.y !== y) movePetWindow(pet, b.x, y);
     }
     const enabled =
       pet &&
@@ -355,7 +356,7 @@ async function start() {
       seconds,
     );
     travelX = next.x;
-    pet.setPosition(Math.round(next.x), bounds.y);
+    movePetWindow(pet, Math.round(next.x), bounds.y);
     if (next.stopped) {
       travel = { ...travel, phase: "braking" };
       edgeUntil = now + 650;

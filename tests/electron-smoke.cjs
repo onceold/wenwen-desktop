@@ -22,6 +22,23 @@ module.exports = async ({
         await new Promise((resolve) =>
           w.webContents.once("did-finish-load", resolve),
         );
+    const {
+      movePetWindow,
+    } = require("../packages/core-services/pet-travel.cjs");
+    const originalBounds = pet.getBounds();
+    for (let i = 0; i < 1000; i++) {
+      movePetWindow(pet, originalBounds.x + (i % 2), originalBounds.y);
+      const bounds = pet.getBounds();
+      assert.ok(
+        Math.abs(bounds.width - 230) <= 2,
+        "Repeated moves must preserve pet width",
+      );
+      assert.ok(
+        Math.abs(bounds.height - 270) <= 2,
+        "Repeated moves must preserve pet height",
+      );
+    }
+    movePetWindow(pet, originalBounds.x, originalBounds.y);
     const transparent = await pet.webContents.executeJavaScript(`({
       root:getComputedStyle(document.documentElement).backgroundColor,
       body:getComputedStyle(document.body).backgroundColor

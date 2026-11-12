@@ -19,7 +19,9 @@ const fs = require("node:fs");
     asar: false,
     electronZipDir: path.join(root, ".cache", "electron"),
     prune: true,
-    ignore: [/^\/(?:\.git|\.cache|artifacts|runtime|dist|docs)(?:\/|$)/],
+    ignore: [
+      /^\/(?:\.git|\.cache|\.diagnostics|\.task-history|artifacts|runtime|dist|docs)(?:\/|$)/,
+    ],
     win32metadata: {
       CompanyName: "Wenwen",
       FileDescription: "Wenwen Desktop Companion",

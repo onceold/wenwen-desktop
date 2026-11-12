@@ -22,4 +22,13 @@ function dragPosition(origin, start, cursor, areas) {
     areas,
   );
 }
-module.exports = { travelStep, groundPosition, dragPosition };
+// Explicit dimensions prevent cumulative native-window growth at fractional DPI.
+function movePetWindow(window, x, y) {
+  window.setBounds({
+    x: Math.round(x),
+    y: Math.round(y),
+    width: 230,
+    height: 270,
+  });
+}
+module.exports = { travelStep, groundPosition, dragPosition, movePetWindow };
