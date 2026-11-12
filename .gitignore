@@ -4,3 +4,10 @@ runtime/
 dist/
 artifacts/
 .env*
+*.pem
+*.key
+*.pfx
+*.p12
+*.log
+.DS_Store
+Thumbs.db
