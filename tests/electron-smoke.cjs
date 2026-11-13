@@ -262,6 +262,8 @@ module.exports = async ({
       "run",
       "crawl",
       "scratch",
+      "hug-icon",
+      "nibble-icon",
       "rest",
     ]) {
       const selected = await run(
@@ -277,6 +279,17 @@ module.exports = async ({
         })`),
         mode,
       );
+    }
+    for (const interactionMode of ["hug-icon", "nibble-icon"]) {
+      await run(`window.treehole.command('pet-mode','${interactionMode}')`);
+      const interaction = await pet.webContents.executeJavaScript(`({
+        mode: document.body.dataset.mode,
+        display: getComputedStyle(document.querySelector('.desktop-icon-target')).display,
+        animation: getComputedStyle(document.querySelector('.wenwen-pose')).animationName
+      })`);
+      assert.equal(interaction.mode, interactionMode);
+      assert.equal(interaction.display, "block");
+      assert.notEqual(interaction.animation, "none");
     }
     for (const animalMode of ["run", "crawl", "scratch"]) {
       await run(`window.treehole.command('pet-mode','${animalMode}')`);

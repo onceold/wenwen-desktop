@@ -29,6 +29,18 @@ test("autonomy respects idle boundaries and defaults to silence", () => {
   const frozen = Object.freeze({ ...input });
   assert.deepEqual(decide(frozen), decide(frozen));
 });
+test("autonomy occasionally proposes desktop icon play", () => {
+  assert.equal(
+    decide({ purpose: "presence", sample: 0.98, idleSeconds: 0, hour: 12 })
+      .mode,
+    "hug-icon",
+  );
+  assert.equal(
+    decide({ purpose: "presence", sample: 0.99, idleSeconds: 0, hour: 12 })
+      .mode,
+    "nibble-icon",
+  );
+});
 test("host evaluates only running modules; invalid/async output fails closed", async () => {
   const host = new ModuleHost(() => ({ logger: { info() {} } }));
   const module = {

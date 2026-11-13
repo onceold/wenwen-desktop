@@ -6,7 +6,9 @@ const {
 } = require("../packages/core-services/presence-cycle.cjs");
 test("presence decision selects safe local modes without proactive permission", () => {
   const modes = new Set();
-  for (const sample of [0.1, 0.35, 0.5, 0.6, 0.72, 0.8, 0.87, 0.93, 0.98]) {
+  for (const sample of [
+    0.1, 0.35, 0.5, 0.6, 0.72, 0.8, 0.87, 0.93, 0.96, 0.98, 0.99,
+  ]) {
     const c = decide({ purpose: "presence", sample, idleSeconds: 0, hour: 12 });
     assert.equal(c.action, "idle_animation");
     modes.add(c.mode);
@@ -23,6 +25,8 @@ test("presence decision selects safe local modes without proactive permission", 
       "run",
       "crawl",
       "scratch",
+      "hug-icon",
+      "nibble-icon",
     ].sort(),
   );
   assert.equal(

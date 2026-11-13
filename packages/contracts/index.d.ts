@@ -88,7 +88,9 @@ export type PresenceMode =
   | "rest"
   | "run"
   | "crawl"
-  | "scratch";
+  | "scratch"
+  | "hug-icon"
+  | "nibble-icon";
 export interface DecisionInput {
   purpose?: "presence";
   sample?: number;

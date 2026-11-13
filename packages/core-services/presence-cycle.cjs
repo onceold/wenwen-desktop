@@ -9,6 +9,8 @@ const modes = Object.freeze([
   "run",
   "crawl",
   "scratch",
+  "hug-icon",
+  "nibble-icon",
 ]);
 class PresenceCycle {
   constructor(evaluate) {

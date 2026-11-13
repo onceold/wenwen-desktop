@@ -21,7 +21,9 @@ function decide(input) {
       [0.84, "hop"],
       [0.9, "run"],
       [0.95, "crawl"],
-      [1, "scratch"],
+      [0.97, "scratch"],
+      [0.985, "hug-icon"],
+      [1, "nibble-icon"],
     ];
     const mode =
       input.idleSeconds >= 900 || input.hour < 7

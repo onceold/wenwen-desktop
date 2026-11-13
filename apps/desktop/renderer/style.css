@@ -706,6 +706,61 @@ html.pet-document body {
 .pet-body[data-mode="blink"] .wenwen-rest {
   animation: wenwen-closed 4s steps(1) infinite;
 }
+.pet-body[data-mode="hug-icon"] .wenwen-pose {
+  transform-origin: 72% 78%;
+  animation: wenwen-hug-icon 2.2s ease-in-out infinite;
+}
+.pet-body[data-mode="nibble-icon"] .wenwen-pose {
+  transform-origin: 72% 78%;
+  animation: wenwen-nibble-icon 0.7s steps(2, end) infinite;
+}
+.desktop-icon-target {
+  display: none;
+  position: absolute;
+  right: -7px;
+  bottom: 12px;
+  width: 48px;
+  height: 56px;
+  border: 1px solid #8db2df;
+  border-radius: 7px;
+  background: #eef6ffdd;
+  box-shadow: 0 3px 8px #456b9b35;
+  color: #4276b5;
+  font-size: 27px;
+  line-height: 42px;
+  text-align: center;
+  z-index: -1;
+}
+.desktop-icon-target::after {
+  content: "桌面图标";
+  display: block;
+  color: #315b8c;
+  font-size: 8px;
+  line-height: 10px;
+  white-space: nowrap;
+}
+.pet-body:is([data-mode="hug-icon"], [data-mode="nibble-icon"])
+  .desktop-icon-target {
+  display: block;
+}
+@keyframes wenwen-hug-icon {
+  0%,
+  100% {
+    transform: rotate(-4deg) translateX(0);
+  }
+  50% {
+    transform: rotate(6deg) translateX(6px) scale(0.98);
+  }
+}
+@keyframes wenwen-nibble-icon {
+  0%,
+  100% {
+    transform: rotate(0) translateX(3px);
+  }
+  50% {
+    transform: rotate(5deg) translateX(10px) scale(0.96);
+  }
+}
 @keyframes wenwen-breathe {
   50% {
     transform: scale(1.015, 1.025);
@@ -808,6 +863,9 @@ html.pet-document body {
   display: block;
   animation: animal-frames 0.6s steps(1, end) infinite;
   background-position-y: 0%;
+}
+.pet-body:is(.reduced-motion, .paused) .desktop-icon-target {
+  display: none;
 }
 .pet-body[data-mode="crawl"] .wenwen-animal {
   background-position-y: 50%;
