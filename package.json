@@ -1,7 +1,7 @@
 {
   "name": "little-treehole",
   "productName": "问问",
-  "version": "0.10.1",
+  "version": "0.10.2",
   "private": true,
   "description": "问问模块化桌面陪伴",
   "main": "apps/desktop/main.cjs",

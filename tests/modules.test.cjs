@@ -94,3 +94,31 @@ test("权限声明校验，订阅自动释放，停用后上下文失效", async
     /失效/,
   );
 });
+
+test("桌宠表现模块消费 pet.changed 并在停用时释放订阅", async () => {
+  const presence = require("../packages/modules/pet-presence/index.cjs");
+  const listeners = new Set();
+  const logs = [];
+  const h = new ModuleHost(() => ({
+    logger: { info: (event) => logs.push(event) },
+    events: {
+      subscribe: (_event, listener) => {
+        listeners.add(listener);
+        return () => listeners.delete(listener);
+      },
+    },
+  }));
+  h.register(presence);
+  await h.enable("pet-presence");
+  assert.equal(listeners.size, 1);
+  for (const listener of listeners)
+    listener({ mode: "bubble", text: "你好", active: true });
+  assert.ok(logs.includes("state:bubble"));
+  assert.deepEqual(presence.mapPetState({ active: true, mode: "unknown" }), {
+    mode: "idle",
+    text: "",
+    active: true,
+  });
+  await h.disable("pet-presence");
+  assert.equal(listeners.size, 0);
+});
