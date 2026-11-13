@@ -516,6 +516,14 @@ async function start() {
                 phase: "held",
                 grip: typeof payload === "string" ? payload : "body",
               };
+              if (["tail", "ear"].includes(air.grip)) {
+                const cursor = screen.getCursorScreenPoint();
+                const next = visiblePosition(
+                  { x: cursor.x - 115, y: cursor.y - 78 },
+                  areas(),
+                );
+                movePetWindow(pet, next.x, next.y);
+              }
               dragging = {
                 origin: pet.getBounds(),
                 cursor: screen.getCursorScreenPoint(),

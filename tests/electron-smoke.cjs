@@ -163,6 +163,15 @@ module.exports = async ({
         ),
         grip === "tail" ? "held-tail" : "held-ear",
       );
+      const held = await pet.webContents.executeJavaScript(`(async()=>{
+        const image=document.querySelector('.wenwen-held'); const loaded=image && getComputedStyle(image).backgroundImage.includes('wenwen-held.png');
+        const sheet=getComputedStyle(document.querySelector('.wenwen-held'));
+        return {loaded,display:sheet.display,position:sheet.backgroundPositionX,awake:getComputedStyle(document.querySelector('.wenwen-awake')).opacity};
+      })()`);
+      assert.equal(held.loaded, true);
+      assert.equal(held.display, "block");
+      assert.equal(held.position, grip === "tail" ? "0%" : "100%");
+      assert.equal(held.awake, "0");
       fs.writeFileSync(
         path.join(out, "grip-" + grip + ".png"),
         (await pet.webContents.capturePage()).toPNG(),
