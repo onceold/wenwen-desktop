@@ -56,6 +56,13 @@
         ></span>
       </div>
       <div class="pet-tools">
+        <button
+          id="actions-toggle"
+          aria-expanded="false"
+          aria-controls="actions-panel"
+        >
+          动作
+        </button>
         <label class="pet-mode" title="切换动作">
           <select id="pet-mode" aria-label="桌宠动作">
             <option value="auto">自由行动</option>
@@ -79,6 +86,17 @@
         <button class="pet-open" id="open" title="打开陪伴工作台">
           工作台
         </button>
+      </div>
+      <div
+        id="actions-panel"
+        class="pet-actions-panel"
+        aria-label="手动动作"
+        hidden
+      >
+        <div id="action-buttons" role="group" aria-label="选择问问动作"></div>
+        <p id="action-status" role="status">
+          点击动作立即触发，选择自由行动恢复自主动作。
+        </p>
       </div>
     </div>
     <script src="pet.js"></script>

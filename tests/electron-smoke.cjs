@@ -266,12 +266,21 @@ module.exports = async ({
       "nibble-icon",
       "rest",
     ]) {
-      const selected = await run(
-        `window.treehole.command('pet-mode','${mode}')`,
+      await pet.webContents.executeJavaScript(
+        `document.querySelector('#actions-panel').hidden=true;document.querySelector('#actions-toggle').click();document.querySelector('[data-pet-action="${mode}"]').click()`,
       );
+      const selected = await run(`window.treehole.command('snapshot')`);
+      await new Promise((r) => setTimeout(r, 40));
+      const settled = await run(`window.treehole.command('snapshot')`);
       assert.equal(selected.ok, true);
-      assert.equal(selected.data.petState.mode, mode);
-      assert.equal(selected.data.petMotion, mode);
+      assert.equal(settled.data.petState.mode, mode);
+      assert.equal(settled.data.petMotion, mode);
+      assert.equal(
+        await pet.webContents.executeJavaScript(
+          `document.querySelector('[data-pet-action="${mode}"]').getAttribute('aria-pressed')`,
+        ),
+        "true",
+      );
       assert.equal(
         await pet.webContents.executeJavaScript(`new Promise(resolve=>{
           const deadline=Date.now()+2000;
@@ -280,8 +289,21 @@ module.exports = async ({
         mode,
       );
     }
+    await pet.webContents.executeJavaScript(
+      `document.querySelector('[data-pet-action="auto"]').click()`,
+    );
+    assert.equal(
+      (await run(`window.treehole.command('snapshot')`)).data.petMotion,
+      "auto",
+    );
+    await pet.webContents.executeJavaScript(
+      `document.querySelector('#actions-toggle').click()`,
+    );
     for (const interactionMode of ["hug-icon", "nibble-icon"]) {
       await run(`window.treehole.command('pet-mode','${interactionMode}')`);
+      await pet.webContents.executeJavaScript(
+        `new Promise(resolve=>{const end=Date.now()+500;const check=()=>document.body.dataset.mode==='${interactionMode}'||Date.now()>end?resolve():setTimeout(check,10);check()})`,
+      );
       const interaction = await pet.webContents.executeJavaScript(`({
         mode: document.body.dataset.mode,
         display: getComputedStyle(document.querySelector('.desktop-icon-target')).display,

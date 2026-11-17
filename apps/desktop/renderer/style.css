@@ -966,7 +966,9 @@ html.pet-document body {
   width: max-content;
   max-width: 218px;
 }
-.pet-document .pet-tools :is(.pet-mode, .pet-motion, .pet-open) {
+.pet-document
+  .pet-tools
+  :is(.pet-mode, .pet-motion, .pet-open, #actions-toggle) {
   position: static;
   margin: 0;
   padding: 4px 6px;
@@ -1111,4 +1113,59 @@ html.pet-document body {
     animation: none;
     transform: none;
   }
+}
+
+.pet-document .pet-tools #actions-toggle {
+  background: #f5f9fff5;
+  border-radius: 12px;
+  padding: 4px 8px;
+  font-size: 10px;
+  min-height: 26px;
+}
+.pet-document .pet-tools .pet-mode {
+  width: 0;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.pet-actions-panel {
+  position: absolute;
+  z-index: 10;
+  top: 40px;
+  left: 6px;
+  right: 6px;
+  padding: 9px;
+  background: #f5f9fffa;
+  border: 1px solid #b9d8ff;
+  border-radius: 14px;
+  box-shadow: 0 4px 14px #30568225;
+}
+.pet-actions-panel[hidden] {
+  display: none;
+}
+#action-buttons {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+#action-buttons button {
+  padding: 5px 2px;
+  font-size: 10px;
+  min-height: 26px;
+}
+#action-buttons button[aria-pressed="true"] {
+  background: #dceaff;
+  border-color: #1765e8;
+}
+#action-buttons button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+#action-status {
+  font-size: 10px;
+  line-height: 1.4;
+  margin: 7px 0 0;
 }

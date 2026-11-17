@@ -9,6 +9,13 @@ function render(s) {
   selector.disabled =
     !state.active ||
     !s.modules.some((m) => m.id === "autonomy" && m.status === "running");
+  for (const button of document.querySelectorAll("[data-pet-action]")) {
+    button.disabled = selector.disabled;
+    button.setAttribute(
+      "aria-pressed",
+      String(button.dataset.petAction === s.petMotion),
+    );
+  }
   const bubble = document.querySelector("#bubble");
   bubble.textContent = state.text;
   bubble.hidden = !state.text;
@@ -39,13 +46,43 @@ const reduced = localStorage.getItem("petReducedMotion") === "true";
 document.querySelector("#motion").checked = reduced;
 document.body.classList.toggle("reduced-motion", reduced);
 
-document.querySelector("#pet-mode").onchange = async (e) => {
-  const r = await window.treehole.command("pet-mode", e.target.value);
+async function triggerAction(mode) {
+  const r = await window.treehole.command("pet-mode", mode);
   if (r.ok) {
     latest = r.data;
     render(latest);
   }
+  document.querySelector("#action-status").textContent = r.ok
+    ? `已切换：${document.querySelector(`#pet-mode option[value="${mode}"]`).textContent}`
+    : r.error?.message || "动作触发失败";
+}
+document.querySelector("#pet-mode").onchange = (e) =>
+  triggerAction(e.target.value);
+for (const option of document.querySelector("#pet-mode").options) {
+  const button = document.createElement("button");
+  button.type = "button";
+  button.textContent = option.textContent;
+  button.dataset.petAction = option.value;
+  button.disabled = true;
+  button.setAttribute("aria-pressed", "false");
+  button.onclick = () => triggerAction(option.value);
+  document.querySelector("#action-buttons").append(button);
+}
+document.querySelector("#actions-toggle").onclick = () => {
+  const panel = document.querySelector("#actions-panel");
+  panel.hidden = !panel.hidden;
+  document
+    .querySelector("#actions-toggle")
+    .setAttribute("aria-expanded", String(!panel.hidden));
 };
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") {
+    document.querySelector("#actions-panel").hidden = true;
+    document
+      .querySelector("#actions-toggle")
+      .setAttribute("aria-expanded", "false");
+  }
+});
 
 function syncMotionBlock() {
   window.treehole.command(
