@@ -15,7 +15,10 @@ test("pet state: bubble priority, expiry, pause and event snapshots", () => {
   pet.say("你好", 1000);
   pet.set("stretch");
   assert.equal(pet.get().mode, "bubble");
-  now = 1001;
+  now += 500;
+  assert.equal(pet.extend(), true);
+  assert.equal(pet.get().text, "你好");
+  now = 2501;
   assert.equal(pet.get().mode, "stretch");
   pet.setActive(false);
   assert.equal(pet.get().mode, "idle");

@@ -548,6 +548,11 @@ async function start() {
               throw Error("动作参数无效");
             travelBlocked = payload;
             break;
+          case "pet-hover":
+            if (sender !== pet || typeof payload !== "boolean")
+              throw Error("悬停参数无效");
+            if (payload) petState.extend();
+            break;
           case "pet-mode":
             if (typeof payload !== "string") throw Error("动作参数无效");
             if (

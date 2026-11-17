@@ -106,6 +106,11 @@ document
   .addEventListener("mouseleave", syncMotionBlock);
 syncMotionBlock();
 
+const petCharacter = document.querySelector(".wenwen");
+petCharacter.addEventListener("mouseenter", () => {
+  if (latest?.petState?.text) window.treehole.command("pet-hover", true);
+});
+
 const draggablePet = document.querySelector(".wenwen");
 let dragPointer;
 draggablePet.addEventListener("pointerdown", (event) => {

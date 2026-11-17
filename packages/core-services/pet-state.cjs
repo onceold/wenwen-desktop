@@ -40,6 +40,21 @@ class PetState {
     this.until = this.now() + duration;
     this.emit();
   }
+  extend(text = this.text, extra = 1400) {
+    if (
+      typeof text !== "string" ||
+      text.length > 120 ||
+      !Number.isFinite(extra) ||
+      extra < 0 ||
+      extra > 10000
+    )
+      throw Error("气泡延长参数无效");
+    if (!text || this.now() >= this.until) return false;
+    this.text = text;
+    this.until = Math.min(this.until + extra, this.now() + 30000);
+    this.emit();
+    return true;
+  }
   setActive(active) {
     this.active = active;
     this.text = "";
