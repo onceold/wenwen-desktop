@@ -11,6 +11,7 @@ function status(text) {
 }
 function render(s) {
   state = s;
+  renderChat(s.chat);
   $(".version").textContent = `主体预览版 / ${s.version}`;
   $("#proactive-status").textContent = s.settings.proactiveEnabled
     ? "由规则控制主动开口"
@@ -141,3 +142,56 @@ $("#autonomy-check").onclick = () =>
           ? `保持安静：${r.rule.reason}。`
           : "保持安静：模块停用、上下文不可用或空闲时间不在 3–15 分钟内。";
   });
+
+let chatConfigLoaded = false,
+  chatSignature = "";
+function renderChat(c) {
+  if (!c) return;
+  if (!chatConfigLoaded) {
+    const f = $("#model-form");
+    f.elements.baseUrl.value = c.config.baseUrl;
+    f.elements.model.value = c.config.model;
+    chatConfigLoaded = true;
+  }
+  $("#chat-status").textContent = c.busy
+    ? "问问正在思考…"
+    : c.error ||
+      (c.config.model
+        ? "模型已配置" + (c.config.hasKey ? " · 密钥已加密保存" : "")
+        : "请先配置模型连接");
+  $("#chat-send").disabled = c.busy;
+  $("#chat-stop").disabled = !c.busy;
+  const signature = JSON.stringify(c.messages);
+  if (signature === chatSignature) return;
+  chatSignature = signature;
+  $("#chat-messages").replaceChildren(
+    ...c.messages.map((m) => {
+      const p = document.createElement("p");
+      p.textContent = (m.role === "user" ? "你：" : "问问：") + m.content;
+      return p;
+    }),
+  );
+  $("#chat-messages").scrollTop = $("#chat-messages").scrollHeight;
+}
+$("#model-form").onsubmit = (e) => {
+  e.preventDefault();
+  act(async () => {
+    const f = e.target;
+    await command("model-save", {
+      baseUrl: f.elements.baseUrl.value,
+      model: f.elements.model.value,
+      apiKey: f.elements.apiKey.value,
+    });
+    f.elements.apiKey.value = "";
+    status("模型连接已保存");
+  });
+};
+$("#chat-form").onsubmit = (e) => {
+  e.preventDefault();
+  act(async () => {
+    await command("chat-send", $("#chat-input").value);
+    $("#chat-input").value = "";
+  });
+};
+$("#chat-stop").onclick = () => act(() => command("chat-stop"));
+$("#chat-clear").onclick = () => act(() => command("chat-clear"));

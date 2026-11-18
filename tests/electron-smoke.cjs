@@ -50,6 +50,16 @@ module.exports = async ({
     assert.equal(pixels[3], 0, "桌宠窗口左上角必须完全透明");
     assert.equal(pixels[pixels.length - 1], 0, "桌宠窗口右下角必须完全透明");
     const run = (code) => main.webContents.executeJavaScript(code);
+    const chatUi = await run(
+      `({form:!!document.querySelector('#chat-form'),config:!!document.querySelector('#model-form')})`,
+    );
+    assert.equal(chatUi.form, true);
+    assert.equal(chatUi.config, true);
+    const emptyChat = await run(`window.treehole.command('chat-send','')`);
+    assert.equal(emptyChat.ok, false);
+    const chatSnapshot = await run(`window.treehole.command('snapshot')`);
+    assert.ok(chatSnapshot.data.chat);
+    assert.equal(Object.hasOwn(chatSnapshot.data.chat.config, "apiKey"), false);
     if (backgroundStart) {
       assert.equal(main.isVisible(), false);
       assert.equal(pet.isVisible(), false);

@@ -1,0 +1,171 @@
+function validateConfig(value) {
+  if (
+    !value ||
+    typeof value.baseUrl !== "string" ||
+    typeof value.model !== "string" ||
+    !value.model.trim() ||
+    value.model.length > 200 ||
+    typeof value.apiKey !== "string" ||
+    value.apiKey.length > 4096
+  )
+    throw Error("模型配置无效");
+  let url;
+  try {
+    url = new URL(value.baseUrl);
+  } catch {
+    throw Error("接口地址无效");
+  }
+  if (
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    !(
+      url.protocol === "https:" ||
+      (url.protocol === "http:" &&
+        ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))
+    )
+  )
+    throw Error("接口须使用 HTTPS，本机服务可使用 HTTP");
+  return {
+    baseUrl: url.href.replace(/\/$/, ""),
+    model: value.model.trim(),
+    apiKey: value.apiKey,
+  };
+}
+class Conversation {
+  constructor({ getConfig, fetch = globalThis.fetch, onChange = () => {} }) {
+    Object.assign(this, { getConfig, fetch, onChange });
+    this.messages = [];
+    this.error = "";
+    this.controller = null;
+  }
+  cancel() {
+    this.controller?.abort();
+    this.controller = null;
+    this.onChange();
+  }
+  clear() {
+    this.cancel();
+    this.messages = [];
+    this.error = "";
+    this.onChange();
+  }
+  async request(messages, accept) {
+    if (this.controller) throw Error("正在回复，请稍候或停止");
+    const c = validateConfig(this.getConfig());
+    const controller = new AbortController();
+    this.controller = controller;
+    this.error = "";
+    this.onChange();
+    const timer = setTimeout(() => controller.abort(), 30000);
+    try {
+      const response = await this.fetch(c.baseUrl + "/chat/completions", {
+        method: "POST",
+        redirect: "error",
+        signal: controller.signal,
+        headers: {
+          "Content-Type": "application/json",
+          ...(c.apiKey ? { Authorization: "Bearer " + c.apiKey } : {}),
+        },
+        body: JSON.stringify({
+          model: c.model,
+          messages,
+          stream: false,
+          max_tokens: 600,
+        }),
+      });
+      if (!response.ok) throw Error("provider");
+      const reader = response.body.getReader();
+      const chunks = [];
+      let size = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.length;
+        if (size > 65536) {
+          await reader.cancel();
+          throw Error("size");
+        }
+        chunks.push(Buffer.from(value));
+      }
+      const text = JSON.parse(Buffer.concat(chunks).toString("utf8"))
+        ?.choices?.[0]?.message?.content;
+      if (typeof text !== "string" || !text.trim() || text.length > 4000)
+        throw Error("content");
+      if (!controller.signal.aborted && this.controller === controller)
+        accept(text.trim());
+    } catch {
+      if (this.controller === controller)
+        this.error = controller.signal.aborted
+          ? "请求已停止或超时"
+          : "模型请求失败，请检查地址、模型、密钥或网络";
+    } finally {
+      clearTimeout(timer);
+      if (this.controller === controller) this.controller = null;
+      this.onChange();
+    }
+  }
+  async reply(text) {
+    if (typeof text !== "string" || !text.trim() || text.length > 2000)
+      throw Error("请输入 1–2000 字");
+    const user = { role: "user", content: text.trim() };
+    await this.request(
+      [
+        {
+          role: "system",
+          content:
+            "你是问问，一个温和、简洁的桌面陪伴伙伴。用中文自然交谈，不假装看到屏幕或知道未提供的信息。",
+        },
+        ...this.messages.slice(-12),
+        user,
+      ],
+      (answer) => {
+        this.messages.push(user, { role: "assistant", content: answer });
+        this.messages = this.messages.slice(-40);
+      },
+    );
+  }
+  async invite(summary, allowed, submit) {
+    if (this.controller || !allowed()) return;
+    await this.request(
+      [
+        {
+          role: "system",
+          content:
+            '你是桌面伙伴问问。根据空闲状态决定是否轻声邀请聊天。只返回 JSON：{"action":"nothing"或"ask_to_listen","confidence":0到1的数字,"text":"不超过120字的自然中文邀请"}。不确定时 nothing。',
+        },
+        {
+          role: "user",
+          content: JSON.stringify({
+            idleSeconds: summary.idleSeconds,
+            hour: summary.hour,
+          }),
+        },
+      ],
+      (answer) => {
+        const c = JSON.parse(answer);
+        if (
+          !["nothing", "ask_to_listen"].includes(c.action) ||
+          !Number.isFinite(c.confidence) ||
+          c.confidence < 0 ||
+          c.confidence > 1 ||
+          typeof c.text !== "string" ||
+          c.text.length > 120
+        )
+          throw Error("candidate");
+        if (
+          c.action === "ask_to_listen" &&
+          c.confidence >= 0.7 &&
+          c.text.trim() &&
+          allowed() &&
+          submit(c).allowed
+        ) {
+          this.messages.push({ role: "assistant", content: c.text });
+          this.messages = this.messages.slice(-40);
+        }
+      },
+    );
+  }
+}
+module.exports = { Conversation, validateConfig };

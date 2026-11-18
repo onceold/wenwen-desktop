@@ -1242,3 +1242,12 @@ html.pet-document body {
   animation: none;
   transform: none;
 }
+
+#chat-messages {
+  max-height: 320px;
+  overflow: auto;
+  white-space: pre-wrap;
+}
+#chat-input {
+  width: 100%;
+}

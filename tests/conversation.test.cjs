@@ -1,0 +1,110 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  Conversation,
+  validateConfig,
+} = require("../packages/core-services/conversation.cjs");
+const config = {
+  baseUrl: "https://example.com/v1",
+  model: "test",
+  apiKey: "secret",
+};
+test("reject unsafe configuration", () => {
+  assert.throws(() =>
+    validateConfig({ ...config, baseUrl: "http://example.com" }),
+  );
+  assert.throws(() => validateConfig({ ...config, model: "" }));
+});
+test("retain successful turns and send bounded context", async () => {
+  const bodies = [];
+  const chat = new Conversation({
+    getConfig: () => config,
+    fetch: async (_, o) => {
+      bodies.push(JSON.parse(o.body));
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: "你好" } }] }),
+      );
+    },
+  });
+  await chat.reply("一");
+  await chat.reply("二");
+  assert.equal(chat.messages.length, 4);
+  assert.equal(bodies[1].messages[1].content, "一");
+});
+test("cancel drops late response", async () => {
+  let resolve;
+  const chat = new Conversation({
+    getConfig: () => config,
+    fetch: () => new Promise((r) => (resolve = r)),
+  });
+  const p = chat.reply("一");
+  chat.cancel();
+  resolve(
+    new Response(
+      JSON.stringify({ choices: [{ message: { content: "迟到" } }] }),
+    ),
+  );
+  await p;
+  assert.equal(chat.messages.length, 0);
+});
+test("proactive response rechecks policy", async () => {
+  let allowed = true;
+  const chat = new Conversation({
+    getConfig: () => config,
+    fetch: async () => {
+      allowed = false;
+      return new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content:
+                  '{"action":"ask_to_listen","confidence":0.9,"text":"聊聊吗？"}',
+              },
+            },
+          ],
+        }),
+      );
+    },
+  });
+  await chat.invite(
+    { idleSeconds: 200 },
+    () => allowed,
+    () => {
+      throw Error("must not submit");
+    },
+  );
+  assert.equal(chat.messages.length, 0);
+});
+test("invalid and low confidence invitations stay silent", async () => {
+  for (const content of [
+    "not json",
+    JSON.stringify({ action: "execute", confidence: 1, text: "x" }),
+    JSON.stringify({ action: "ask_to_listen", confidence: 0.2, text: "x" }),
+  ]) {
+    const chat = new Conversation({
+      getConfig: () => config,
+      fetch: async () =>
+        new Response(JSON.stringify({ choices: [{ message: { content } }] })),
+    });
+    await chat.invite(
+      { idleSeconds: 200 },
+      () => true,
+      () => {
+        throw Error("must not submit");
+      },
+    );
+    assert.equal(chat.messages.length, 0);
+  }
+});
+test("provider errors never expose response secrets", async () => {
+  const chat = new Conversation({
+    getConfig: () => config,
+    fetch: async () => {
+      throw Error("secret");
+    },
+  });
+  await chat.reply("hello");
+  assert.equal(chat.messages.length, 0);
+  assert.ok(!chat.error.includes("secret"));
+});

@@ -1,5 +1,6 @@
 const {
   app,
+  safeStorage,
   BrowserWindow,
   ipcMain,
   session,
@@ -65,6 +66,11 @@ if (!app.requestSingleInstanceLock()) {
       app.exit(1);
     });
 }
+let chat,
+  modelSettings,
+  chatTick,
+  lastInviteAttempt = 0,
+  lastConversationAt = 0;
 let main,
   pet,
   store,
@@ -108,6 +114,14 @@ const html = (name) => path.join(__dirname, "renderer", name + ".html");
 function snapshot() {
   const now = new Date();
   return {
+    chat: chat
+      ? {
+          messages: chat.messages,
+          busy: !!chat.controller,
+          error: chat.error,
+          config: modelSettings.public(),
+        }
+      : null,
     version: app.getVersion(),
     settings: store.state.settings,
     usage:
@@ -201,6 +215,21 @@ function submit(id, c) {
 }
 async function start() {
   store = new Store(data);
+  modelSettings =
+    new (require("../../packages/core-services/model-settings.cjs").ModelSettings)(
+      data,
+      safeStorage,
+    );
+  chat =
+    new (require("../../packages/core-services/conversation.cjs").Conversation)(
+      {
+        getConfig: () => modelSettings.get(),
+        onChange: () => {
+          if (host) publish();
+        },
+      },
+    );
+
   host = new ModuleHost((id) => ({
     apiVersion: 1,
     storage: moduleStorage(data, id),
@@ -497,6 +526,46 @@ async function start() {
     powerMonitor.off("suspend", pausePresence);
     powerMonitor.off("resume", pausePresence);
   });
+  const canInvite = () =>
+    !quitting &&
+    !!pet?.isVisible() &&
+    petState.active &&
+    host.list().some((m) => m.id === "autonomy" && m.status === "running") &&
+    checkAction(store.state, { action: "ask_to_listen", confidence: 1 })
+      .allowed;
+  chatTick = setInterval(() => {
+    if (
+      smoke ||
+      !modelSettings.public().model ||
+      chat.controller ||
+      Date.now() - lastInviteAttempt < 300000 ||
+      Date.now() - lastConversationAt < 900000 ||
+      !canInvite()
+    )
+      return;
+    let idleSeconds;
+    try {
+      if (!["active", "idle"].includes(powerMonitor.getSystemIdleState(180)))
+        return;
+      idleSeconds = powerMonitor.getSystemIdleTime();
+    } catch {
+      return;
+    }
+    if (idleSeconds < 180 || idleSeconds > 900) return;
+    lastInviteAttempt = Date.now();
+    void chat
+      .invite({ idleSeconds, hour: new Date().getHours() }, canInvite, (c) => {
+        const result = submit("autonomy", c);
+        if (result.allowed) {
+          store.state.usage.ignored += 1;
+          store.save();
+        }
+        return result;
+      })
+      .catch(() => {});
+  }, 30000);
+  powerMonitor.on("suspend", () => chat.cancel());
+  powerMonitor.on("lock-screen", () => chat.cancel());
   ipcMain.handle("treehole:command", (event, command, payload) => {
     const run = async () => {
       const sender = [main, pet].find(
@@ -512,14 +581,45 @@ async function start() {
         throw Error("拒绝未经授权的请求");
       try {
         switch (command) {
+          case "model-save":
+            if (sender !== main) throw Error("请在工作台配置模型");
+            modelSettings.save(payload);
+            chat.clear();
+            break;
+          case "chat-send":
+            if (sender !== main) throw Error("请在工作台发送消息");
+            if (chat.controller) throw Error("正在回复，请稍候或停止");
+            if (
+              typeof payload !== "string" ||
+              !payload.trim() ||
+              payload.length > 2000
+            )
+              throw Error("请输入 1–2000 字");
+            if (!modelSettings.public().model) throw Error("请先配置模型");
+            lastConversationAt = Date.now();
+            store.state.usage.ignored = 0;
+            store.save();
+            void chat.reply(payload).catch(() => {
+              chat.error = "模型配置不可用，请重新保存";
+              publish();
+            });
+            break;
+          case "chat-stop":
+            chat.cancel();
+            break;
+          case "chat-clear":
+            chat.clear();
+            break;
           case "snapshot":
             return { ok: true, data: snapshot() };
           case "settings":
+            chat.cancel();
             store.updateSettings(payload);
             bus.emit("settings.changed", structuredClone(store.state.settings));
             store.audit("settings.updated");
             break;
           case "module":
+            chat.cancel();
             if (
               !payload ||
               typeof payload.id !== "string" ||
@@ -733,6 +833,8 @@ app.on("before-quit", (event) => {
   if (quitting || !host) return;
   event.preventDefault();
   quitting = true;
+  clearInterval(chatTick);
+  chat?.cancel();
   clearInterval(petTick);
   clearInterval(travelTick);
   background?.dispose();

@@ -184,9 +184,58 @@
           <h3>数据留在软件目录</h3>
           <p id="data-path"></p>
           <p>
-            设置、规则状态和不含对话正文的审计日志保存在本地；当前没有云端服务。
+            设置、规则状态和不含对话正文的审计日志保存在本地；模型对话会发送至你配置的服务。
           </p>
         </article>
+      </section>
+      <section class="panel" aria-label="与问问聊天">
+        <h2>和问问聊聊</h2>
+        <p>
+          对话发送至你配置的模型服务，仅在本次运行中保留。主动聊天沿用设置中的开关和打扰预算。
+        </p>
+        <details>
+          <summary>模型连接设置</summary>
+          <form id="model-form">
+            <label
+              >接口基础地址（含 /v1）<input
+                name="baseUrl"
+                type="url"
+                placeholder="https://api.example.com/v1"
+                required
+            /></label>
+            <label
+              >模型名称<input name="model" required maxlength="200"
+            /></label>
+            <label
+              >API 密钥<input
+                name="apiKey"
+                type="password"
+                autocomplete="off"
+                maxlength="4096"
+            /></label>
+            <p>
+              每次保存请重新填写密钥；留空会清除已保存密钥。本机免密服务可留空。
+            </p>
+            <button type="submit">保存模型连接</button>
+          </form>
+        </details>
+        <div id="chat-messages" role="log" aria-label="对话记录"></div>
+        <p id="chat-status" role="status"></p>
+        <form id="chat-form">
+          <label
+            >想对问问说什么<textarea
+              id="chat-input"
+              maxlength="2000"
+              rows="3"
+              required
+            ></textarea>
+          </label>
+          <div class="actions">
+            <button id="chat-send" type="submit">发送</button
+            ><button id="chat-stop" type="button">停止回复</button
+            ><button id="chat-clear" type="button">清空对话</button>
+          </div>
+        </form>
       </section>
       <footer>
         <span>安静陪伴，不催促，也不打扰。</span
