@@ -84,6 +84,7 @@ const {
   groundPosition,
   dragPosition,
 } = require("../../packages/core-services/pet-travel.cjs");
+let iconInteraction = null;
 let petTick, positionTimer, travelTick;
 let travel = { direction: -1, phase: "idle" };
 let dragging = null;
@@ -123,6 +124,7 @@ function snapshot() {
     petState: petState.get(),
     petTravel: travel,
     petAir: air,
+    iconInteraction,
     petMotion: presence.manual ? presence.mode : "auto",
     petVisible: !!pet && !pet.isDestroyed() && pet.isVisible(),
     rule: checkAction(store.state, { action: "soft_nudge", confidence: 1 }),
@@ -346,6 +348,33 @@ async function start() {
       }
       return;
     }
+    if (
+      iconInteraction &&
+      pet &&
+      !pet.isDestroyed() &&
+      pet.isVisible() &&
+      state.active &&
+      ["hug-icon", "nibble-icon"].includes(state.mode) &&
+      !dragging
+    ) {
+      const t = petReducedMotion
+        ? 1
+        : Math.min(1, (now - iconInteraction.started) / 900);
+      const ease = t * t * (3 - 2 * t);
+      movePetWindow(
+        pet,
+        Math.round(
+          iconInteraction.from.x +
+            (iconInteraction.to.x - iconInteraction.from.x) * ease,
+        ),
+        Math.round(
+          iconInteraction.from.y +
+            (iconInteraction.to.y - iconInteraction.from.y) * ease,
+        ),
+      );
+      travelAt = now;
+      return;
+    }
     if (air.phase === "landing") {
       travelAt = now;
       if (now < landedUntil) return;
@@ -425,7 +454,12 @@ async function start() {
       idleSeconds,
       hour: new Date().getHours(),
     });
-    if (active) petState.set(mode);
+    if (active)
+      petState.set(
+        ["hug-icon", "nibble-icon"].includes(mode) && !iconInteraction
+          ? "idle"
+          : mode,
+      );
   }, 1000);
   pet.once("ready-to-show", () => {
     if (!backgroundStart) pet.showInactive();
@@ -446,6 +480,7 @@ async function start() {
   background.start();
   pet.on("hide", () => {
     dragging = null;
+    iconInteraction = null;
     air = { phase: "ground", grip: "body" };
     presence.reset();
     resetTravel();
@@ -506,6 +541,7 @@ async function start() {
             );
             break;
           case "pet-drag":
+            iconInteraction = null;
             if (
               sender !== pet ||
               ![true, false, "body", "tail", "ear"].includes(payload)
@@ -562,6 +598,36 @@ async function start() {
               !petState.active
             )
               throw Error("请先启用桌宠和自主行动模块");
+            iconInteraction = null;
+            if (["hug-icon", "nibble-icon"].includes(payload)) {
+              const icons =
+                await require("./desktop-icons.cjs").readDesktopIcons();
+              const bounds = pet.getBounds();
+              const targets = icons.map((icon) => {
+                const point = screen.screenToDipPoint({
+                  x: Math.round(icon.x + icon.width / 2),
+                  y: Math.round(icon.y + Math.min(icon.height / 2, 32)),
+                });
+                return { name: icon.name, point };
+              });
+              targets.sort(
+                (a, b) =>
+                  Math.hypot(a.point.x - bounds.x, a.point.y - bounds.y) -
+                  Math.hypot(b.point.x - bounds.x, b.point.y - bounds.y),
+              );
+              if (!targets.length)
+                throw Error(
+                  "没有找到可见桌面图标，请先显示 Windows 桌面图标后重试",
+                );
+              const target = targets[0];
+              iconInteraction = {
+                name: target.name,
+                from: { x: bounds.x, y: bounds.y },
+                to: { x: target.point.x - 190, y: target.point.y - 180 },
+                started: Date.now(),
+              };
+              air = { phase: "ground", grip: "body" };
+            }
             resetTravel();
             presence.choose(payload, Date.now());
             petState.say("", 0);

@@ -310,7 +310,15 @@ module.exports = async ({
         animation: getComputedStyle(document.querySelector('.wenwen-pose')).animationName
       })`);
       assert.equal(interaction.mode, interactionMode);
-      assert.equal(interaction.display, "block");
+      assert.equal(interaction.display, "none");
+      const target = (await run(`window.treehole.command('snapshot')`)).data
+        .iconInteraction;
+      assert.ok(target, "真实桌面图标必须已定位");
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      assert.deepEqual(pet.getPosition(), [
+        Math.round(target.to.x),
+        Math.round(target.to.y),
+      ]);
       assert.notEqual(interaction.animation, "none");
     }
     for (const animalMode of ["run", "crawl", "scratch"]) {

@@ -1201,3 +1201,8 @@ html.pet-document body {
   line-height: 1.4;
   margin: 7px 0 0;
 }
+
+/* The actual Explorer icon remains visible beside the pet. */
+.pet-body .desktop-icon-target {
+  display: none !important;
+}
