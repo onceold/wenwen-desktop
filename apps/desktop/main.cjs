@@ -623,7 +623,7 @@ async function start() {
               iconInteraction = {
                 name: target.name,
                 from: { x: bounds.x, y: bounds.y },
-                to: { x: target.point.x - 190, y: target.point.y - 180 },
+                to: { x: target.point.x - 76, y: target.point.y - 200 },
                 started: Date.now(),
               };
               air = { phase: "ground", grip: "body" };

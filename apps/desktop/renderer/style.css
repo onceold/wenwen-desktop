@@ -1206,3 +1206,39 @@ html.pet-document body {
 .pet-body .desktop-icon-target {
   display: none !important;
 }
+
+/* Transparent anatomical interaction poses; the real desktop target shows between paws. */
+.wenwen-interaction {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  pointer-events: none;
+}
+.wenwen-interaction span {
+  position: absolute;
+  inset: 0;
+  background-image: url("wenwen-interaction.png");
+  background-size: 300% 200%;
+  background-repeat: no-repeat;
+  opacity: 0;
+}
+.pet-body.interacting .wenwen-awake,
+.pet-body.interacting .wenwen-rest {
+  transition: opacity 180ms ease;
+}
+.pet-body:not([data-air="ground"]) .wenwen img {
+  transition: none;
+}
+.pet-body.interacting .wenwen-interaction {
+  opacity: 1;
+}
+.pet-body.interacting .wenwen img {
+  opacity: 0;
+  animation: none;
+}
+.pet-body.interacting .wenwen,
+.pet-body.interacting .wenwen-pose {
+  animation: none;
+  transform: none;
+}

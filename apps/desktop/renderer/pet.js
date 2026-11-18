@@ -138,3 +138,67 @@ draggablePet.addEventListener("pointerup", finishDrag);
 draggablePet.addEventListener("pointercancel", finishDrag);
 draggablePet.addEventListener("lostpointercapture", finishDrag);
 window.addEventListener("blur", finishDrag);
+
+// Six anatomical poses share one fixed forepaw anchor. Only blend nearby frames.
+const interactionLayer = document.querySelector(".wenwen-interaction");
+const interactionFrames = Array.from({ length: 6 }, (_, index) => {
+  const frame = document.createElement("span");
+  frame.style.backgroundPosition =
+    (index % 3) * 50 + "% " + (index < 3 ? 0 : 100) + "%";
+  interactionLayer.append(frame);
+  return frame;
+});
+let lastInteractionKey = "";
+let actionStarted = 0;
+function animateInteraction() {
+  const state = latest;
+  const mode = state?.petState?.mode;
+  const active =
+    !!state?.iconInteraction &&
+    state.petState.active &&
+    ["hug-icon", "nibble-icon"].includes(mode) &&
+    document.body.dataset.air === "ground" &&
+    !document.hidden;
+  document.body.classList.toggle("interacting", active);
+  if (active) {
+    const key = mode + ":" + state.iconInteraction.started;
+    if (key !== lastInteractionKey) {
+      lastInteractionKey = key;
+      actionStarted =
+        performance.now() +
+        Math.max(0, 900 - (Date.now() - state.iconInteraction.started));
+    }
+    const still =
+      document.body.classList.contains("reduced-motion") ||
+      matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const elapsed = Math.max(0, performance.now() - actionStarted);
+    let a, b, blend;
+    if (still) {
+      a = mode === "hug-icon" ? 2 : 3;
+      b = a;
+      blend = 0;
+    } else if (mode === "hug-icon") {
+      const progress = Math.min(2, elapsed / 650);
+      a = Math.floor(progress);
+      b = Math.min(2, a + 1);
+      blend = Math.max(0, ((progress % 1) - 0.7) / 0.3);
+    } else {
+      const sequence = [3, 4, 5, 4];
+      const progress = elapsed / 340;
+      const slot = Math.floor(progress) % sequence.length;
+      a = sequence[slot];
+      b = sequence[(slot + 1) % sequence.length];
+      blend = Math.max(0, ((progress % 1) - 0.65) / 0.35);
+    }
+    interactionFrames.forEach((frame, index) => {
+      frame.style.opacity = String(
+        index === a ? 1 - blend : index === b ? blend : 0,
+      );
+    });
+    interactionLayer.dataset.frame = String(a);
+  } else {
+    lastInteractionKey = "";
+  }
+  requestAnimationFrame(animateInteraction);
+}
+requestAnimationFrame(animateInteraction);

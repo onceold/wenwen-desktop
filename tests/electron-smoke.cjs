@@ -319,7 +319,39 @@ module.exports = async ({
         Math.round(target.to.x),
         Math.round(target.to.y),
       ]);
-      assert.notEqual(interaction.animation, "none");
+      const sprite = await pet.webContents.executeJavaScript(`(async()=>{
+        const img=new Image();img.src='wenwen-interaction.png';await img.decode();
+        const canvas=document.createElement('canvas');canvas.width=img.width;canvas.height=img.height;
+        const ctx=canvas.getContext('2d');ctx.drawImage(img,0,0);
+        const pixels=ctx.getImageData(0,0,img.width,img.height).data;
+        let transparent=0;for(let i=3;i<pixels.length;i+=4)if(pixels[i]===0)transparent++;
+        return {width:img.width,height:img.height,transparent:transparent/(img.width*img.height),shown:document.body.classList.contains('interacting'),frame:document.querySelector('.wenwen-interaction').dataset.frame};
+      })()`);
+      assert.equal(sprite.width, 1536);
+      assert.equal(sprite.height, 1024);
+      assert.ok(sprite.transparent > 0.5);
+      assert.equal(sprite.shown, true);
+      assert.ok(
+        Number(sprite.frame) >= (interactionMode === "hug-icon" ? 0 : 3),
+      );
+      await new Promise((resolve) => setTimeout(resolve, 1400));
+      const settled = await pet.webContents.executeJavaScript(
+        `document.querySelector('.wenwen-interaction').dataset.frame`,
+      );
+      if (interactionMode === "hug-icon") assert.equal(settled, "2");
+      else {
+        await new Promise((resolve) => setTimeout(resolve, 360));
+        assert.notEqual(
+          await pet.webContents.executeJavaScript(
+            `document.querySelector('.wenwen-interaction').dataset.frame`,
+          ),
+          settled,
+        );
+      }
+      fs.writeFileSync(
+        path.join(out, interactionMode + ".png"),
+        (await pet.webContents.capturePage()).toPNG(),
+      );
     }
     for (const animalMode of ["run", "crawl", "scratch"]) {
       await run(`window.treehole.command('pet-mode','${animalMode}')`);
