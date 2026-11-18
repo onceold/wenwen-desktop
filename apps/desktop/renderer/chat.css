@@ -1,0 +1,110 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  padding: 20px;
+  font-family: "Segoe UI", "Microsoft YaHei", sans-serif;
+  color: #243e51;
+  background: #f5f8fe;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+h1 {
+  font-size: 22px;
+  margin: 0;
+}
+header p {
+  margin: 4px 0;
+  color: #5b7181;
+  font-size: 13px;
+}
+button,
+textarea {
+  font: inherit;
+}
+button {
+  border: 1px solid #b7cbd9;
+  border-radius: 8px;
+  padding: 8px 12px;
+  background: white;
+  color: #243e51;
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+button:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #2472ad;
+  outline-offset: 2px;
+}
+#messages {
+  flex: 1;
+  min-height: 60px;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+#messages p {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: white;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 92%;
+  line-height: 1.6;
+  font-size: 14px;
+}
+#messages p.user {
+  align-self: flex-end;
+  background: #dcebf6;
+}
+.empty {
+  color: #607686;
+}
+#status {
+  font-size: 12px;
+  color: #536c7e;
+  margin: 0;
+  min-height: 18px;
+}
+form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+label {
+  font-size: 13px;
+}
+textarea {
+  resize: none;
+  width: 100%;
+  padding: 10px;
+  border: 1px solid #b7cbd9;
+  border-radius: 10px;
+  background: white;
+}
+.actions {
+  display: flex;
+  gap: 8px;
+}
+#send {
+  margin-left: auto;
+  background: #285e83;
+  color: white;
+}
+small {
+  font-size: 11px;
+  color: #607686;
+}

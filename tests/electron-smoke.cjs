@@ -50,6 +50,50 @@ module.exports = async ({
     assert.equal(pixels[3], 0, "桌宠窗口左上角必须完全透明");
     assert.equal(pixels[pixels.length - 1], 0, "桌宠窗口右下角必须完全透明");
     const run = (code) => main.webContents.executeJavaScript(code);
+    const opened = await pet.webContents.executeJavaScript(
+      `document.querySelector('#chat-open').click(); true`,
+    );
+    assert.equal(opened, true);
+    await new Promise((r) => setTimeout(r, 400));
+    const chatWindow = require("electron")
+      .BrowserWindow.getAllWindows()
+      .find((w) => w.getTitle() === "和问问聊聊");
+    assert.ok(chatWindow, "pet opens chat window");
+    if (chatWindow.webContents.isLoading())
+      await new Promise((r) =>
+        chatWindow.webContents.once("did-finish-load", r),
+      );
+    assert.equal(
+      await chatWindow.webContents.executeJavaScript(
+        `!!document.querySelector('#input')`,
+      ),
+      true,
+    );
+    const chatInvalid = await chatWindow.webContents.executeJavaScript(
+      `window.treehole.command('chat-send','')`,
+    );
+    assert.equal(chatInvalid.ok, false);
+    assert.equal(
+      (
+        await chatWindow.webContents.executeJavaScript(
+          `window.treehole.command('snapshot')`,
+        )
+      ).ok,
+      true,
+    );
+    await run(`window.treehole.command('chat-open')`);
+    assert.equal(
+      require("electron")
+        .BrowserWindow.getAllWindows()
+        .filter((w) => w.getTitle() === "和问问聊聊").length,
+      1,
+    );
+    await chatWindow.webContents
+      .capturePage()
+      .then((image) =>
+        fs.writeFileSync(path.join(out, "chat.png"), image.toPNG()),
+      );
+    chatWindow.close();
     const chatUi = await run(
       `({form:!!document.querySelector('#chat-form'),config:!!document.querySelector('#model-form')})`,
     );

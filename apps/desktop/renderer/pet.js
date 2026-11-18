@@ -202,3 +202,8 @@ function animateInteraction() {
   requestAnimationFrame(animateInteraction);
 }
 requestAnimationFrame(animateInteraction);
+
+document.querySelector("#chat-open").onclick = () =>
+  window.treehole.command("chat-open");
+document.querySelector("#bubble").onclick = () =>
+  window.treehole.command("chat-open");

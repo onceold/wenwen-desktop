@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self';script-src 'self';style-src 'self';connect-src 'none'"
+    />
+    <title>和问问聊聊</title>
+    <link rel="stylesheet" href="chat.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <h1>问问</h1>
+        <p>我在这里，慢慢说。</p>
+      </div>
+      <button id="settings">模型设置</button>
+    </header>
+    <div id="messages" role="log" aria-label="与问问的对话">
+      <p class="empty">今天有什么想聊的？</p>
+    </div>
+    <p id="status" role="status" aria-live="polite"></p>
+    <form id="form">
+      <label for="input">对问问说</label
+      ><textarea
+        id="input"
+        rows="3"
+        maxlength="2000"
+        placeholder="输入消息…"
+        required
+      ></textarea>
+      <div class="actions">
+        <button type="button" id="clear">清空</button
+        ><button type="button" id="stop">停止</button
+        ><button type="submit" id="send">发送</button>
+      </div>
+      <small>Enter 发送 · Shift + Enter 换行</small>
+    </form>
+    <script src="chat.js"></script>
+  </body>
+</html>

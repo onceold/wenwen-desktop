@@ -71,6 +71,7 @@ let chat,
   chatTick,
   lastInviteAttempt = 0,
   lastConversationAt = 0;
+let chatWindow;
 let main,
   pet,
   store,
@@ -150,7 +151,7 @@ function snapshot() {
   };
 }
 function publish() {
-  for (const w of [main, pet])
+  for (const w of [main, pet, chatWindow])
     if (w && !w.isDestroyed()) w.webContents.send("treehole:state", snapshot());
 }
 function create(name, options) {
@@ -170,6 +171,40 @@ function create(name, options) {
   w.webContents.on("will-navigate", (e) => e.preventDefault());
   w.loadFile(html(name));
   return w;
+}
+function openChat() {
+  if (chatWindow && !chatWindow.isDestroyed()) {
+    chatWindow.show();
+    chatWindow.focus();
+    return;
+  }
+  const bounds = pet.getBounds(),
+    area = screen.getDisplayMatching(bounds).workArea;
+  const width = Math.min(400, area.width),
+    height = Math.min(520, area.height);
+  const x = Math.max(
+    area.x,
+    Math.min(bounds.x - width - 12, area.x + area.width - width),
+  );
+  const y = Math.max(area.y, Math.min(bounds.y, area.y + area.height - height));
+  chatWindow = create("chat", {
+    width,
+    height,
+    x,
+    y,
+    show: false,
+    resizable: true,
+    alwaysOnTop: true,
+    title: "和问问聊聊",
+    backgroundColor: "#f5f8fe",
+  });
+  chatWindow.once("ready-to-show", () => {
+    chatWindow.show();
+    chatWindow.focus();
+  });
+  chatWindow.on("closed", () => {
+    chatWindow = null;
+  });
 }
 function submit(id, c) {
   if (!host.list().some((m) => m.id === id && m.status === "running"))
@@ -508,6 +543,7 @@ async function start() {
   });
   background.start();
   pet.on("hide", () => {
+    chatWindow?.hide();
     dragging = null;
     iconInteraction = null;
     air = { phase: "ground", grip: "body" };
@@ -568,26 +604,32 @@ async function start() {
   powerMonitor.on("lock-screen", () => chat.cancel());
   ipcMain.handle("treehole:command", (event, command, payload) => {
     const run = async () => {
-      const sender = [main, pet].find(
+      const sender = [main, pet, chatWindow].find(
         (w) => w && !w.isDestroyed() && w.webContents === event.sender,
       );
       if (
         !sender ||
         event.senderFrame !== event.sender.mainFrame ||
-        !Object.values({ index: html("index"), pet: html("pet") }).some(
-          (f) => pathToFileURL(f).href === event.senderFrame.url,
-        )
+        !Object.values({
+          index: html("index"),
+          pet: html("pet"),
+          chat: html("chat"),
+        }).some((f) => pathToFileURL(f).href === event.senderFrame.url)
       )
         throw Error("拒绝未经授权的请求");
       try {
         switch (command) {
+          case "chat-open":
+            openChat();
+            break;
           case "model-save":
             if (sender !== main) throw Error("请在工作台配置模型");
             modelSettings.save(payload);
             chat.clear();
             break;
           case "chat-send":
-            if (sender !== main) throw Error("请在工作台发送消息");
+            if (![main, chatWindow].includes(sender))
+              throw Error("请在聊天窗口发送消息");
             if (chat.controller) throw Error("正在回复，请稍候或停止");
             if (
               typeof payload !== "string" ||
