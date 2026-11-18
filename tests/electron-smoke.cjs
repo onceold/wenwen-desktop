@@ -221,11 +221,15 @@ module.exports = async ({
         menuCheck.y < 85,
     );
     const toolRects = await pet.webContents.executeJavaScript(
-      `Array.from(document.querySelector('.pet-tools').children).map(e=>{const r=e.getBoundingClientRect();return {y:r.y,right:r.right}})`,
+      `Array.from(document.querySelector('.pet-tools').children).filter(e=>getComputedStyle(e).display!=='none').map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom}})`,
     );
     assert.ok(
       toolRects.every(
-        (r) => Math.abs(r.y - toolRects[0].y) < 3 && r.right <= 230,
+        (r, i) =>
+          Math.abs(r.x - toolRects[0].x) < 3 &&
+          r.right <= 230 &&
+          r.bottom <= 270 &&
+          (i === 0 || r.y >= toolRects[i - 1].bottom),
       ),
     );
     for (const grip of ["tail", "ear"]) {
