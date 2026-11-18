@@ -207,3 +207,34 @@ document.querySelector("#chat-open").onclick = () =>
   window.treehole.command("chat-open");
 document.querySelector("#bubble").onclick = () =>
   window.treehole.command("chat-open");
+
+const toolsToggle = document.querySelector("#tools-toggle");
+const toolsPanel = document.querySelector("#pet-tools");
+function setToolsOpen(open) {
+  toolsPanel.hidden = !open;
+  toolsToggle.setAttribute("aria-expanded", String(open));
+  toolsToggle.setAttribute(
+    "aria-label",
+    open ? "收起问问菜单" : "展开问问菜单",
+  );
+  if (!open) {
+    document.querySelector("#actions-panel").hidden = true;
+    document
+      .querySelector("#actions-toggle")
+      .setAttribute("aria-expanded", "false");
+  }
+}
+toolsToggle.onclick = () => setToolsOpen(toolsPanel.hidden);
+document.addEventListener("pointerdown", (e) => {
+  if (!e.target.closest("#tools-toggle, #pet-tools, #actions-panel"))
+    setToolsOpen(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !toolsPanel.hidden) {
+    setToolsOpen(false);
+    toolsToggle.focus();
+  }
+});
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) setToolsOpen(false);
+});

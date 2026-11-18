@@ -51,7 +51,7 @@ module.exports = async ({
     assert.equal(pixels[pixels.length - 1], 0, "桌宠窗口右下角必须完全透明");
     const run = (code) => main.webContents.executeJavaScript(code);
     const opened = await pet.webContents.executeJavaScript(
-      `document.querySelector('#chat-open').click(); true`,
+      `document.querySelector('#tools-toggle').click(); document.querySelector('#chat-open').click(); true`,
     );
     assert.equal(opened, true);
     await new Promise((r) => setTimeout(r, 400));
@@ -196,6 +196,30 @@ module.exports = async ({
       pet.webContents.executeJavaScript(
         `window.treehole.command(${JSON.stringify(name)},${JSON.stringify(value)})`,
       );
+    const menuCheck = await pet.webContents.executeJavaScript(`(()=>{
+      const toggle=document.querySelector('#tools-toggle'), panel=document.querySelector('#pet-tools');
+      if(!panel.hidden)toggle.click();
+      const collapsed=getComputedStyle(panel).display==='none';
+      toggle.click();const expanded=!panel.hidden&&toggle.getAttribute('aria-expanded')==='true';
+      document.querySelector('#actions-toggle').click();
+      toggle.click();const childrenClosed=document.querySelector('#actions-panel').hidden;
+      toggle.click();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
+      const escapeClosed=panel.hidden;
+      toggle.click();const r=toggle.getBoundingClientRect();
+      return {collapsed,expanded,childrenClosed,escapeClosed,x:r.x,y:r.y};
+    })()`);
+    assert.ok(
+      menuCheck.collapsed &&
+        menuCheck.expanded &&
+        menuCheck.childrenClosed &&
+        menuCheck.escapeClosed,
+    );
+    assert.ok(
+      menuCheck.x >= 0 &&
+        menuCheck.x < 40 &&
+        menuCheck.y >= 45 &&
+        menuCheck.y < 85,
+    );
     const toolRects = await pet.webContents.executeJavaScript(
       `Array.from(document.querySelector('.pet-tools').children).map(e=>{const r=e.getBoundingClientRect();return {y:r.y,right:r.right}})`,
     );

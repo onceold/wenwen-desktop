@@ -56,7 +56,17 @@
           title="抓住耳朵拖动 · 拎起"
         ></span>
       </div>
-      <div class="pet-tools">
+      <button
+        id="tools-toggle"
+        class="pet-tools-toggle"
+        aria-label="展开问问菜单"
+        aria-expanded="false"
+        aria-controls="pet-tools"
+        title="问问菜单"
+      >
+        ···
+      </button>
+      <div class="pet-tools" id="pet-tools" hidden>
         <button id="chat-open" title="和问问聊聊">聊天</button>
         <button
           id="actions-toggle"

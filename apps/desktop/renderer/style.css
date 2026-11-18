@@ -1251,3 +1251,35 @@ html.pet-document body {
 #chat-input {
   width: 100%;
 }
+
+/* 耳旁菜单：固定入口不随悬停消失，原有工具按需展开。 */
+.pet-document .pet-tools-toggle {
+  position: absolute;
+  left: 7px;
+  top: 57px;
+  z-index: 6;
+  width: 30px;
+  height: 27px;
+  padding: 0 0 5px;
+  border: 1px solid #b9d8ff;
+  border-radius: 13px 13px 13px 4px;
+  background: #f5f9fff5;
+  color: #375679;
+  font-size: 22px;
+  line-height: 20px;
+  cursor: pointer;
+  -webkit-app-region: no-drag;
+}
+.pet-document .pet-tools-toggle:focus-visible {
+  outline: 2px solid #347dbb;
+  outline-offset: 2px;
+}
+.pet-document .pet-tools-toggle[aria-expanded="true"] {
+  background: #dcecff;
+}
+.pet-document .pet-tools {
+  opacity: 1;
+}
+.pet-document .pet-tools[hidden] {
+  display: none;
+}
