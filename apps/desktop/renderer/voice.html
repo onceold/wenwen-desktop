@@ -8,8 +8,20 @@
     />
     <title>限时录音</title>
     <link rel="stylesheet" href="chat.css" />
+    <link rel="stylesheet" href="voice.css" />
   </head>
   <body>
+    <header>
+      <strong>限时录音</strong
+      ><button
+        type="button"
+        id="close"
+        aria-label="关闭录音窗口"
+        title="关闭录音窗口"
+      >
+        ×
+      </button>
+    </header>
     <p id="state" role="status">正在准备麦克风…</p>
     <small>松开发送文字 · 移出按钮松开取消</small>
     <script src="voice.js"></script>

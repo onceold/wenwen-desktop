@@ -1,0 +1,28 @@
+body {
+  padding: 0 12px 10px;
+  gap: 8px;
+}
+header {
+  padding-left: 12px;
+  margin: 0 -12px;
+  -webkit-app-region: drag;
+}
+#close {
+  -webkit-app-region: no-drag;
+  width: 40px;
+  height: 32px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  font-size: 20px;
+  line-height: 1;
+  padding: 0;
+}
+#close:hover,
+#close:focus-visible {
+  background: #ba2234;
+  color: white;
+}
+#state {
+  margin: 0;
+}

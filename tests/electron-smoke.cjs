@@ -144,7 +144,23 @@ module.exports = async ({
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
       assert.match(result, /未识别到语音|请先配置模型/);
-      pet.hide();
+      const closed = new Promise((resolve) => voice.once("closed", resolve));
+      const point = await inVoice(
+        "(()=>{const r=document.querySelector('#close').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()",
+      );
+      for (const type of ["mouseDown", "mouseUp"])
+        voice.webContents.sendInputEvent({
+          type,
+          ...point,
+          button: "left",
+          clickCount: 1,
+        });
+      await Promise.race([
+        closed,
+        new Promise((_, reject) =>
+          setTimeout(() => reject(Error("录音窗口关闭按钮无响应")), 2000),
+        ),
+      ]);
     }
     assert.equal(voice.isDestroyed(), true);
     chatWindow.close();
@@ -257,15 +273,17 @@ module.exports = async ({
       if(!panel.hidden)toggle.click();
       const collapsed=getComputedStyle(panel).display==='none';
       toggle.click();const expanded=!panel.hidden&&toggle.getAttribute('aria-expanded')==='true';
+      const gap=document.querySelector('.pet-motion').getBoundingClientRect().top-document.querySelector('#actions-toggle').getBoundingClientRect().bottom;
       document.querySelector('#actions-toggle').click();
       toggle.click();const childrenClosed=document.querySelector('#actions-panel').hidden;
       toggle.click();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
       const escapeClosed=panel.hidden;
       toggle.click();const r=toggle.getBoundingClientRect();
-      return {collapsed,expanded,childrenClosed,escapeClosed,x:r.x,y:r.y};
+      return {collapsed,expanded,childrenClosed,escapeClosed,x:r.x,y:r.y,gap};
     })()`);
     assert.ok(
       menuCheck.collapsed &&
+        Math.abs(menuCheck.gap - 4) < 1 &&
         menuCheck.expanded &&
         menuCheck.childrenClosed &&
         menuCheck.escapeClosed,

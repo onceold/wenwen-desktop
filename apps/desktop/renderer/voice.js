@@ -16,6 +16,10 @@ function finish() {
   release();
   void window.voice.close();
 }
+document.querySelector("#close").onclick = finish;
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") finish();
+});
 window.voice.onRelease(() => {
   if (flush) flush();
   else finish();

@@ -92,7 +92,8 @@ function createVoiceHost(send) {
     const area = require("electron").screen.getDisplayMatching(bounds).workArea;
     const child = new BrowserWindow({
       parent,
-      focusable: false,
+      frame: false,
+      focusable: true,
       x:
         bounds.x + bounds.width + 240 <= area.x + area.width
           ? bounds.x + bounds.width
