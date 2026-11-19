@@ -50,7 +50,38 @@ start.onclick = async () => {
     });
     node.onprocessorerror = finish;
     node.port.onmessage = ({ data }) => {
+      if (data instanceof Int16Array && !stopped) {
+        release();
+        state.textContent = "正在本地转写…";
+        window.voice
+          .transcribe(data)
+          .then((result) => {
+            state.textContent =
+              result?.error ||
+              (result?.text
+                ? "请核对文字，放入输入框后仍需手动发送。"
+                : "未识别到语音。");
+            if (!result?.text) return;
+            const preview = document.querySelector("#preview");
+            preview.hidden = false;
+            const input = preview.querySelector("textarea");
+            input.value = result.text;
+            const draft = document.querySelector("#draft");
+            draft.hidden = false;
+            draft.onclick = () => window.voice.draft(input.value);
+          })
+          .catch(() => {
+            state.textContent = "本地转写失败";
+          });
+        return;
+      }
       if (data !== "started" || stopped) return;
+      const convert = document.querySelector("#convert");
+      convert.hidden = false;
+      convert.onclick = () => {
+        convert.hidden = true;
+        node.port.postMessage("finish");
+      };
       countdown = setInterval(tick, 250);
       tick();
     };

@@ -15,6 +15,8 @@ function createVoiceHost() {
   const url = pathToFileURL(file).href;
   const isolated = session.fromPartition("voice-capture", { cache: false });
   let view, lease;
+  let job,
+    previewReady = false;
   const visible = () =>
     !!view && !view.isDestroyed() && view.isVisible() && !view.isMinimized();
   const owns = (contents) =>
@@ -39,11 +41,14 @@ function createVoiceHost() {
   function close() {
     const closing = view;
     view = null;
+    job?.abort();
+    job = null;
+    previewReady = false;
     lease?.close();
     lease = null;
     if (closing && !closing.isDestroyed()) closing.destroy();
   }
-  ipcMain.handle("voice:action", (event, action, ticket) => {
+  ipcMain.handle("voice:action", async (event, action, ticket) => {
     if (
       !owns(event.sender) ||
       event.senderFrame !== event.sender.mainFrame ||
@@ -52,6 +57,34 @@ function createVoiceHost() {
       return false;
     if (action === "prepare") return lease.prepare();
     if (action === "confirm") return lease.confirm(ticket);
+    if (action === "transcribe" && lease.used && lease.active && !job) {
+      lease.close();
+      const current = new AbortController();
+      job = current;
+      try {
+        const text =
+          await require("../../packages/modules/voice/transcribe.cjs").transcribe(
+            ticket,
+            current.signal,
+          );
+        if (job !== current) return false;
+        previewReady = !!text;
+        return { text };
+      } catch (error) {
+        return { error: error.message };
+      }
+    }
+    if (
+      action === "draft" &&
+      previewReady &&
+      typeof ticket === "string" &&
+      ticket.trim() &&
+      ticket.length <= 2000
+    ) {
+      view.getParentWindow().webContents.send("voice:draft", ticket.trim());
+      close();
+      return true;
+    }
     if (action === "close") close();
     return false;
   });
@@ -66,7 +99,7 @@ function createVoiceHost() {
       modal: true,
       alwaysOnTop: true,
       width: 390,
-      height: 300,
+      height: 440,
       resizable: false,
       show: false,
       title: "限时录音",

@@ -42,6 +42,11 @@ async function command(name, payload) {
   }
 }
 window.treehole.subscribe(render);
+window.treehole.onVoiceDraft((text) => {
+  const input = $("#input");
+  input.value = [input.value, text].filter(Boolean).join("\n");
+  input.focus();
+});
 command("snapshot");
 $("#form").onsubmit = async (e) => {
   e.preventDefault();
