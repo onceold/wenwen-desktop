@@ -29,6 +29,16 @@ const fs = require("node:fs");
     },
   });
   console.log(paths.join("\n"));
+  const model = require("../packages/modules/voice/model-path.cjs").modelDir();
+  for (const output of paths) {
+    const dest = path.join(
+      output,
+      "resources/app/packages/modules/voice/model",
+    );
+    fs.mkdirSync(dest, { recursive: true });
+    for (const file of ["model.int8.onnx", "tokens.txt", "README.md"])
+      fs.copyFileSync(path.join(model, file), path.join(dest, file));
+  }
 })().catch((e) => {
   console.error(e);
   process.exit(1);
