@@ -97,25 +97,19 @@ module.exports = async ({
       (await run("window.treehole.command('voice-open')")).ok,
       false,
     );
-    const openedVoice = await chatWindow.webContents.executeJavaScript(
+    pet.showInactive();
+    const openedVoice = await pet.webContents.executeJavaScript(
       "window.treehole.command('voice-open')",
     );
     assert.ok(openedVoice.ok);
     const voice = require("electron")
       .BrowserWindow.getAllWindows()
-      .find((window) => window.getParentWindow() === chatWindow);
+      .find((window) => window.getParentWindow() === pet);
     assert.ok(voice);
     if (!voice.isVisible())
       await new Promise((resolve) => voice.once("show", resolve));
     const inVoice = (code) => voice.webContents.executeJavaScript(code);
     assert.equal(await inVoice("typeof window.treehole"), "undefined");
-    assert.equal(
-      await inVoice(
-        "navigator.mediaDevices.getUserMedia({audio:true}).then(stream=>{stream.getTracks().forEach(track=>track.stop());return true},()=>false)",
-      ),
-      false,
-    );
-    await inVoice("document.querySelector('#start').click()");
     let voiceState;
     for (let attempt = 0; attempt < 80; attempt++) {
       voiceState = await inVoice(
@@ -135,11 +129,27 @@ module.exports = async ({
       });
     } else if (backgroundStart) {
       const shut = new Promise((resolve) => voice.once("closed", resolve));
-      await inVoice("document.querySelector('#end').click()");
+      await pet.webContents.executeJavaScript(
+        "window.treehole.command('voice-cancel')",
+      );
       await shut;
-    } else chatWindow.hide();
+    } else {
+      await pet.webContents.executeJavaScript(
+        "window.treehole.command('voice-release')",
+      );
+      let result;
+      for (let attempt = 0; attempt < 150; attempt++) {
+        result = await inVoice("document.querySelector('#state').textContent");
+        if (/未识别到语音|请先配置模型/.test(result)) break;
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      }
+      assert.match(result, /未识别到语音|请先配置模型/);
+      pet.hide();
+    }
     assert.equal(voice.isDestroyed(), true);
     chatWindow.close();
+    if (backgroundStart) pet.hide();
+    else pet.showInactive();
     const chatUi = await run(
       `({form:!!document.querySelector('#chat-form'),config:!!document.querySelector('#model-form')})`,
     );

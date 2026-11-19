@@ -42,11 +42,6 @@ async function command(name, payload) {
   }
 }
 window.treehole.subscribe(render);
-window.treehole.onVoiceDraft((text) => {
-  const input = $("#input");
-  input.value = [input.value, text].filter(Boolean).join("\n");
-  input.focus();
-});
 command("snapshot");
 $("#form").onsubmit = async (e) => {
   e.preventDefault();
@@ -66,5 +61,4 @@ $("#input").onkeydown = (e) => {
 $("#stop").onclick = () => command("chat-stop");
 $("#clear").onclick = () => command("chat-clear");
 $("#settings").onclick = () => command("show-main");
-$("#voice-open").onclick = () => command("voice-open");
 window.addEventListener("focus", () => $("#input").focus());

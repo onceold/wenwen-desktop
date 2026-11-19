@@ -210,6 +210,35 @@ document.querySelector("#bubble").onclick = () =>
 
 const toolsToggle = document.querySelector("#tools-toggle");
 const toolsPanel = document.querySelector("#pet-tools");
+const hold = document.querySelector("#voice-hold");
+let voicePointer;
+function endHold(send) {
+  if (voicePointer === undefined) return;
+  voicePointer = undefined;
+  hold.textContent = "按住说话";
+  void window.treehole.command(send ? "voice-release" : "voice-cancel");
+}
+hold.onpointerdown = (event) => {
+  if (event.button !== 0 || voicePointer !== undefined) return;
+  event.preventDefault();
+  voicePointer = event.pointerId;
+  hold.setPointerCapture(voicePointer);
+  hold.textContent = "松开发送";
+  void window.treehole.command("voice-open");
+};
+hold.onpointerup = (event) => {
+  if (event.pointerId !== voicePointer) return;
+  const box = hold.getBoundingClientRect();
+  endHold(
+    event.clientX >= box.left &&
+      event.clientX < box.right &&
+      event.clientY >= box.top &&
+      event.clientY < box.bottom,
+  );
+};
+hold.onlostpointercapture = hold.onpointercancel = (event) => {
+  if (event.pointerId === voicePointer) endHold(false);
+};
 function setToolsOpen(open) {
   toolsPanel.hidden = !open;
   toolsToggle.setAttribute("aria-expanded", String(open));
@@ -218,6 +247,7 @@ function setToolsOpen(open) {
     open ? "收起问问菜单" : "展开问问菜单",
   );
   if (!open) {
+    endHold(false);
     document.querySelector("#actions-panel").hidden = true;
     document
       .querySelector("#actions-toggle")

@@ -1002,7 +1002,14 @@ html.pet-document body {
 }
 .pet-document
   .pet-tools
-  :is(.pet-mode, .pet-motion, .pet-open, #actions-toggle, #chat-open) {
+  :is(
+    .pet-mode,
+    .pet-motion,
+    .pet-open,
+    #actions-toggle,
+    #chat-open,
+    #voice-hold
+  ) {
   position: static;
   margin: 0;
   padding: 4px 6px;
@@ -1287,4 +1294,11 @@ html.pet-document body {
 }
 .pet-document .pet-tools[hidden] {
   display: none;
+}
+#voice-hold {
+  touch-action: none;
+  user-select: none;
+}
+#voice-hold:active {
+  background: #dcecff;
 }

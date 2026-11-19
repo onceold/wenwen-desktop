@@ -250,6 +250,19 @@ function submit(id, c) {
   }
   return result;
 }
+function sendConversation(payload) {
+  if (chat.controller) throw Error("正在回复，请稍候或停止");
+  if (typeof payload !== "string" || !payload.trim() || payload.length > 2000)
+    throw Error("请输入 1–2000 字");
+  if (!modelSettings.public().model) throw Error("请先配置模型");
+  lastConversationAt = Date.now();
+  store.state.usage.ignored = 0;
+  store.save();
+  void chat.reply(payload).catch(() => {
+    chat.error = "模型配置不可用，请重新保存";
+    publish();
+  });
+}
 async function start() {
   store = new Store(data);
   modelSettings =
@@ -306,7 +319,10 @@ async function start() {
     (_wc, _permission, callback) => callback(false),
   );
   session.defaultSession.setPermissionCheckHandler(() => false);
-  voiceHost = require("./voice-window.cjs").createVoiceHost();
+  voiceHost = require("./voice-window.cjs").createVoiceHost((text) => {
+    sendConversation(text);
+    openChat();
+  });
   for (const event of ["suspend", "lock-screen"])
     powerMonitor.on(event, voiceHost.close);
   main = create("index", {
@@ -625,13 +641,15 @@ async function start() {
       try {
         switch (command) {
           case "voice-open":
-            if (
-              sender !== chatWindow ||
-              !sender.isVisible() ||
-              sender.isMinimized()
-            )
-              throw Error("请在可见聊天窗口开启录音");
+            if (sender !== pet || !sender.isVisible() || sender.isMinimized())
+              throw Error("请在桌宠菜单按住说话");
             voiceHost.open(sender);
+            break;
+          case "voice-release":
+          case "voice-cancel":
+            if (sender !== pet) throw Error("只允许桌宠结束录音");
+            if (command === "voice-release") voiceHost.release();
+            else voiceHost.close();
             break;
           case "chat-open":
             openChat();
@@ -644,21 +662,7 @@ async function start() {
           case "chat-send":
             if (![main, chatWindow].includes(sender))
               throw Error("请在聊天窗口发送消息");
-            if (chat.controller) throw Error("正在回复，请稍候或停止");
-            if (
-              typeof payload !== "string" ||
-              !payload.trim() ||
-              payload.length > 2000
-            )
-              throw Error("请输入 1–2000 字");
-            if (!modelSettings.public().model) throw Error("请先配置模型");
-            lastConversationAt = Date.now();
-            store.state.usage.ignored = 0;
-            store.save();
-            void chat.reply(payload).catch(() => {
-              chat.error = "模型配置不可用，请重新保存";
-              publish();
-            });
+            sendConversation(payload);
             break;
           case "chat-stop":
             chat.cancel();

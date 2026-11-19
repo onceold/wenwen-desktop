@@ -10,13 +10,13 @@ const {
   CaptureLease,
 } = require("../../packages/modules/voice/capture-lease.cjs");
 
-function createVoiceHost() {
+function createVoiceHost(send) {
   const file = path.join(__dirname, "renderer", "voice.html");
   const url = pathToFileURL(file).href;
   const isolated = session.fromPartition("voice-capture", { cache: false });
   let view, lease;
   let job,
-    previewReady = false;
+    released = false;
   const visible = () =>
     !!view && !view.isDestroyed() && view.isVisible() && !view.isMinimized();
   const owns = (contents) =>
@@ -43,7 +43,7 @@ function createVoiceHost() {
     view = null;
     job?.abort();
     job = null;
-    previewReady = false;
+    released = false;
     lease?.close();
     lease = null;
     if (closing && !closing.isDestroyed()) closing.destroy();
@@ -57,7 +57,13 @@ function createVoiceHost() {
       return false;
     if (action === "prepare") return lease.prepare();
     if (action === "confirm") return lease.confirm(ticket);
-    if (action === "transcribe" && lease.used && lease.active && !job) {
+    if (
+      action === "transcribe" &&
+      released &&
+      lease.used &&
+      lease.active &&
+      !job
+    ) {
       lease.close();
       const current = new AbortController();
       job = current;
@@ -68,38 +74,33 @@ function createVoiceHost() {
             current.signal,
           );
         if (job !== current) return false;
-        previewReady = !!text;
-        return { text };
+        if (!text) return { error: "未识别到语音，未发送。" };
+        send(text);
+        close();
+        return { sent: true };
       } catch (error) {
         return { error: error.message };
       }
-    }
-    if (
-      action === "draft" &&
-      previewReady &&
-      typeof ticket === "string" &&
-      ticket.trim() &&
-      ticket.length <= 2000
-    ) {
-      view.getParentWindow().webContents.send("voice:draft", ticket.trim());
-      close();
-      return true;
     }
     if (action === "close") close();
     return false;
   });
   function open(parent) {
     if (!parent.isVisible() || parent.isMinimized()) return;
-    if (view) {
-      view.focus();
-      return;
-    }
+    if (view) close();
+    const bounds = parent.getBounds();
+    const area = require("electron").screen.getDisplayMatching(bounds).workArea;
     const child = new BrowserWindow({
       parent,
-      modal: true,
+      focusable: false,
+      x:
+        bounds.x + bounds.width + 240 <= area.x + area.width
+          ? bounds.x + bounds.width
+          : Math.max(area.x, bounds.x - 240),
+      y: Math.max(area.y, Math.min(bounds.y, area.y + area.height - 160)),
       alwaysOnTop: true,
-      width: 390,
-      height: 440,
+      width: 240,
+      height: 160,
       resizable: false,
       show: false,
       title: "限时录音",
@@ -126,9 +127,10 @@ function createVoiceHost() {
     child.webContents.on("will-navigate", (event) => event.preventDefault());
     child.webContents.on("render-process-gone", close);
     child.once("ready-to-show", () => {
-      if (view === child && parent.isVisible() && !parent.isMinimized())
-        child.show();
-      else if (view === child) close();
+      if (view === child && parent.isVisible() && !parent.isMinimized()) {
+        child.showInactive();
+        child.webContents.send("voice:start");
+      } else if (view === child) close();
     });
     for (const event of ["hide", "minimize", "closed"])
       parent.once(event, close);
@@ -143,6 +145,12 @@ function createVoiceHost() {
       if (view === child) close();
     });
   }
-  return { open, close };
+  function release() {
+    if (!view || released) return;
+    released = true;
+    if (!visible() || !lease.used) close();
+    else view.webContents.send("voice:release");
+  }
+  return { open, close, release };
 }
 module.exports = { createVoiceHost };
