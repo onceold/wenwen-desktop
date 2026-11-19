@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>限时录音</title>
+    <link rel="stylesheet" href="chat.css" />
+  </head>
+  <body>
+    <header><h1>限时录音</h1></header>
+    <p>
+      仅本次使用麦克风，最长 60
+      秒。音频只在内存中，停止即丢弃。此版不转写、不发送。
+    </p>
+    <p id="state" role="status">尚未使用麦克风。</p>
+    <div class="actions">
+      <button id="start">同意并开始录音</button><button id="end">取消</button>
+    </div>
+    <script src="voice.js"></script>
+  </body>
+</html>

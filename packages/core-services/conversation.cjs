@@ -28,7 +28,7 @@ function validateConfig(value) {
   )
     throw Error("接口须使用 HTTPS，本机服务可使用 HTTP");
   return {
-    baseUrl: url.href.replace(/\/$/, ""),
+    baseUrl: url.href.replace(/\/+$/, "").replace(/\/chat\/completions$/, ""),
     model: value.model.trim(),
     apiKey: value.apiKey,
   };
@@ -59,6 +59,7 @@ class Conversation {
     this.error = "";
     this.onChange();
     const timer = setTimeout(() => controller.abort(), 30000);
+    let failure = "模型请求失败，请检查地址、模型、密钥或网络";
     try {
       const response = await this.fetch(c.baseUrl + "/chat/completions", {
         method: "POST",
@@ -75,7 +76,19 @@ class Conversation {
           max_tokens: 600,
         }),
       });
-      if (!response.ok) throw Error("provider");
+      if (!response.ok) {
+        const hint =
+          {
+            400: "请检查模型名称和请求参数",
+            401: "请检查 API 密钥",
+            403: "请检查密钥权限或模型访问权限",
+            404: "请检查接口地址和模型名称",
+            429: "请检查额度或稍后重试",
+          }[response.status] ?? "服务暂不可用，请稍后重试";
+        failure = `模型请求失败（HTTP ${response.status}）：${hint}`;
+        await response.body?.cancel();
+        throw Error("provider");
+      }
       const reader = response.body.getReader();
       const chunks = [];
       let size = 0;
@@ -97,9 +110,7 @@ class Conversation {
         accept(text.trim());
     } catch {
       if (this.controller === controller)
-        this.error = controller.signal.aborted
-          ? "请求已停止或超时"
-          : "模型请求失败，请检查地址、模型、密钥或网络";
+        this.error = controller.signal.aborted ? "请求已停止或超时" : failure;
     } finally {
       clearTimeout(timer);
       if (this.controller === controller) this.controller = null;

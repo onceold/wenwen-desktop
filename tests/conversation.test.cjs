@@ -10,6 +10,13 @@ const config = {
   apiKey: "secret",
 };
 test("reject unsafe configuration", () => {
+  assert.equal(
+    validateConfig({
+      ...config,
+      baseUrl: config.baseUrl + "/chat/completions/",
+    }).baseUrl,
+    config.baseUrl,
+  );
   assert.throws(() =>
     validateConfig({ ...config, baseUrl: "http://example.com" }),
   );
@@ -107,4 +114,17 @@ test("provider errors never expose response secrets", async () => {
   await chat.reply("hello");
   assert.equal(chat.messages.length, 0);
   assert.ok(!chat.error.includes("secret"));
+});
+
+test("HTTP failures report actionable status without response data", async () => {
+  for (const status of [400, 401, 403, 404, 429, 503]) {
+    const chat = new Conversation({
+      getConfig: () => config,
+      fetch: async () => new Response("secret", { status }),
+    });
+    await chat.reply("hello");
+    assert.ok(chat.error.includes(String(status)));
+    assert.ok(!chat.error.includes("secret"));
+    assert.deepEqual(chat.messages, []);
+  }
 });

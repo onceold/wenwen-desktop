@@ -61,4 +61,5 @@ $("#input").onkeydown = (e) => {
 $("#stop").onclick = () => command("chat-stop");
 $("#clear").onclick = () => command("chat-clear");
 $("#settings").onclick = () => command("show-main");
+$("#voice-open").onclick = () => command("voice-open");
 window.addEventListener("focus", () => $("#input").focus());

@@ -37,6 +37,7 @@ const root = app.isPackaged
   ? path.dirname(app.getPath("exe"))
   : path.resolve(__dirname, "../..");
 const smoke = process.argv.includes("--smoke");
+if (smoke) app.commandLine.appendSwitch("use-fake-device-for-media-stream");
 const backgroundStart = process.argv.includes("--background");
 const data = path.join(root, smoke ? "artifacts/smoke-runtime" : "runtime");
 for (const dir of [
@@ -72,6 +73,7 @@ let chat,
   lastInviteAttempt = 0,
   lastConversationAt = 0;
 let chatWindow;
+let voiceHost;
 let main,
   pet,
   store,
@@ -304,6 +306,9 @@ async function start() {
     (_wc, _permission, callback) => callback(false),
   );
   session.defaultSession.setPermissionCheckHandler(() => false);
+  voiceHost = require("./voice-window.cjs").createVoiceHost();
+  for (const event of ["suspend", "lock-screen"])
+    powerMonitor.on(event, voiceHost.close);
   main = create("index", {
     show: !backgroundStart,
     width: 1180,
@@ -619,6 +624,15 @@ async function start() {
         throw Error("拒绝未经授权的请求");
       try {
         switch (command) {
+          case "voice-open":
+            if (
+              sender !== chatWindow ||
+              !sender.isVisible() ||
+              sender.isMinimized()
+            )
+              throw Error("请在可见聊天窗口开启录音");
+            voiceHost.open(sender);
+            break;
           case "chat-open":
             openChat();
             break;
@@ -669,7 +683,10 @@ async function start() {
             )
               throw Error("模块参数无效");
             if (payload.enabled) await host.enable(payload.id);
-            else await host.disable(payload.id);
+            else {
+              voiceHost.close();
+              await host.disable(payload.id);
+            }
             store.state.disabledModules = host
               .list()
               .filter((m) => m.status !== "running")
@@ -875,6 +892,7 @@ app.on("before-quit", (event) => {
   if (quitting || !host) return;
   event.preventDefault();
   quitting = true;
+  voiceHost?.close();
   clearInterval(chatTick);
   chat?.cancel();
   clearInterval(petTick);

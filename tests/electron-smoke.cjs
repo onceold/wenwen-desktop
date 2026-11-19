@@ -93,6 +93,52 @@ module.exports = async ({
       .then((image) =>
         fs.writeFileSync(path.join(out, "chat.png"), image.toPNG()),
       );
+    assert.equal(
+      (await run("window.treehole.command('voice-open')")).ok,
+      false,
+    );
+    const openedVoice = await chatWindow.webContents.executeJavaScript(
+      "window.treehole.command('voice-open')",
+    );
+    assert.ok(openedVoice.ok);
+    const voice = require("electron")
+      .BrowserWindow.getAllWindows()
+      .find((window) => window.getParentWindow() === chatWindow);
+    assert.ok(voice);
+    if (!voice.isVisible())
+      await new Promise((resolve) => voice.once("show", resolve));
+    const inVoice = (code) => voice.webContents.executeJavaScript(code);
+    assert.equal(await inVoice("typeof window.treehole"), "undefined");
+    assert.equal(
+      await inVoice(
+        "navigator.mediaDevices.getUserMedia({audio:true}).then(stream=>{stream.getTracks().forEach(track=>track.stop());return true},()=>false)",
+      ),
+      false,
+    );
+    await inVoice("document.querySelector('#start').click()");
+    let voiceState;
+    for (let attempt = 0; attempt < 80; attempt++) {
+      voiceState = await inVoice(
+        "document.querySelector('#state').textContent",
+      );
+      if (voiceState.includes("正在录音")) break;
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    assert.match(voiceState, /正在录音/);
+    if (process.argv.includes("--voice-timeout-smoke")) {
+      await new Promise((resolve, reject) => {
+        const limit = setTimeout(() => reject(Error("录音超时未停止")), 62000);
+        voice.once("closed", () => {
+          clearTimeout(limit);
+          resolve();
+        });
+      });
+    } else if (backgroundStart) {
+      const shut = new Promise((resolve) => voice.once("closed", resolve));
+      await inVoice("document.querySelector('#end').click()");
+      await shut;
+    } else chatWindow.hide();
+    assert.equal(voice.isDestroyed(), true);
     chatWindow.close();
     const chatUi = await run(
       `({form:!!document.querySelector('#chat-form'),config:!!document.querySelector('#model-form')})`,
