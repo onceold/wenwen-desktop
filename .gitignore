@@ -4,6 +4,7 @@ runtime/
 dist/
 artifacts/
 .env*
+quota.sqlite*
 *.pem
 *.key
 *.pfx

@@ -10,8 +10,10 @@ function render(s) {
   $("#status").textContent = busy
     ? "问问正在想…"
     : c.error ||
-      (!c.config.model
-        ? "请先在模型设置中配置连接。"
+      (c.config.builtIn
+        ? c.config.ready
+          ? "问问云端对话 · 发送文字及必要上下文，不上传录音"
+          : "此版本尚未连接问问内置服务"
         : "对话仅保留在本次运行中");
   const next = JSON.stringify(c.messages);
   if (next === signature) return;

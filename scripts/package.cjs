@@ -20,6 +20,7 @@ const fs = require("node:fs");
     electronZipDir: path.join(root, ".cache", "electron"),
     prune: true,
     ignore: [
+      /^\/(?:services|\.env(?:\..*)?|quota\.sqlite(?:-.*)?)(?:\/|$)/,
       /^\/(?:\.git|\.cache|\.diagnostics|\.task-history|artifacts|runtime|dist|docs)(?:\/|$)/,
     ],
     win32metadata: {
@@ -31,6 +32,18 @@ const fs = require("node:fs");
   console.log(paths.join("\n"));
   const model = require("../packages/modules/voice/model-path.cjs").modelDir();
   for (const output of paths) {
+    if (process.env.WENWEN_SERVICE_URL) {
+      const { baseUrl } =
+        require("../packages/core-services/conversation.cjs").validateConfig({
+          baseUrl: process.env.WENWEN_SERVICE_URL,
+          model: "wenwen",
+          apiKey: "",
+        });
+      fs.writeFileSync(
+        path.join(output, "resources/app/apps/desktop/service.json"),
+        JSON.stringify({ baseUrl }),
+      );
+    }
     const dest = path.join(
       output,
       "resources/app/packages/modules/voice/model",

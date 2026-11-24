@@ -254,7 +254,7 @@ function sendConversation(payload) {
   if (chat.controller) throw Error("正在回复，请稍候或停止");
   if (typeof payload !== "string" || !payload.trim() || payload.length > 2000)
     throw Error("请输入 1–2000 字");
-  if (!modelSettings.public().model) throw Error("请先配置模型");
+  if (!modelSettings.public().ready) throw Error("此版本尚未连接问问内置服务");
   lastConversationAt = Date.now();
   store.state.usage.ignored = 0;
   store.save();
@@ -593,7 +593,7 @@ async function start() {
   chatTick = setInterval(() => {
     if (
       smoke ||
-      !modelSettings.public().model ||
+      !modelSettings.public().ready ||
       chat.controller ||
       Date.now() - lastInviteAttempt < 300000 ||
       Date.now() - lastConversationAt < 900000 ||

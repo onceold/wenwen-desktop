@@ -156,9 +156,13 @@ function renderChat(c) {
   $("#chat-status").textContent = c.busy
     ? "问问正在思考…"
     : c.error ||
-      (c.config.model
-        ? "模型已配置" + (c.config.hasKey ? " · 密钥已加密保存" : "")
-        : "请先配置模型连接");
+      (c.config.builtIn
+        ? c.config.ready
+          ? "问问内置服务"
+          : "此版本尚未连接问问内置服务"
+        : c.config.model
+          ? "模型已配置" + (c.config.hasKey ? " · 密钥已加密保存" : "")
+          : "请先配置模型连接");
   $("#chat-send").disabled = c.busy;
   $("#chat-stop").disabled = !c.busy;
   const signature = JSON.stringify(c.messages);
@@ -186,6 +190,16 @@ $("#model-form").onsubmit = (e) => {
     status("模型连接已保存");
   });
 };
+$("#use-builtin").onclick = () =>
+  act(async () => {
+    if (
+      !window.confirm("清除已保存的自定义地址、模型和密钥，改用问问内置服务？")
+    )
+      return;
+    chatConfigLoaded = false;
+    await command("model-save", { mode: "builtin" });
+    $("#model-form").reset();
+  });
 $("#chat-form").onsubmit = (e) => {
   e.preventDefault();
   act(async () => {

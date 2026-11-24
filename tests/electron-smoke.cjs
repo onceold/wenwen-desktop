@@ -140,10 +140,10 @@ module.exports = async ({
       let result;
       for (let attempt = 0; attempt < 150; attempt++) {
         result = await inVoice("document.querySelector('#state').textContent");
-        if (/未识别到语音|请先配置模型/.test(result)) break;
+        if (/未识别到语音|尚未连接问问内置服务/.test(result)) break;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      assert.match(result, /未识别到语音|请先配置模型/);
+      assert.match(result, /未识别到语音|尚未连接问问内置服务/);
       const closed = new Promise((resolve) => voice.once("closed", resolve));
       const point = await inVoice(
         "(()=>{const r=document.querySelector('#close').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()",

@@ -51,15 +51,18 @@ class Conversation {
     this.error = "";
     this.onChange();
   }
-  async request(messages, accept) {
+  async request(messages, accept, invitation = false) {
     if (this.controller) throw Error("正在回复，请稍候或停止");
-    const c = validateConfig(this.getConfig());
+    const settings = this.getConfig();
+    const c = validateConfig(settings);
     const controller = new AbortController();
     this.controller = controller;
     this.error = "";
     this.onChange();
     const timer = setTimeout(() => controller.abort(), 30000);
-    let failure = "模型请求失败，请检查地址、模型、密钥或网络";
+    let failure = settings.installId
+      ? "问问服务连接失败，请检查网络后重试"
+      : "模型请求失败，请检查地址、模型、密钥或网络";
     try {
       const response = await this.fetch(c.baseUrl + "/chat/completions", {
         method: "POST",
@@ -67,10 +70,13 @@ class Conversation {
         signal: controller.signal,
         headers: {
           "Content-Type": "application/json",
+          ...(settings.installId
+            ? { "X-Wenwen-Install": settings.installId }
+            : {}),
           ...(c.apiKey ? { Authorization: "Bearer " + c.apiKey } : {}),
         },
         body: JSON.stringify({
-          model: c.model,
+          model: settings.installId && invitation ? "wenwen-invite" : c.model,
           messages,
           stream: false,
           max_tokens: 600,
@@ -86,6 +92,11 @@ class Conversation {
             429: "请检查额度或稍后重试",
           }[response.status] ?? "服务暂不可用，请稍后重试";
         failure = `模型请求失败（HTTP ${response.status}）：${hint}`;
+        if (settings.installId)
+          failure =
+            response.status === 429
+              ? "请求过于频繁或今日额度已用完"
+              : "问问服务暂不可用，请稍后重试";
         await response.body?.cancel();
         throw Error("provider");
       }
@@ -176,6 +187,7 @@ class Conversation {
           this.messages = this.messages.slice(-40);
         }
       },
+      true,
     );
   }
 }
