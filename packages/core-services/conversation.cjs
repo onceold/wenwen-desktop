@@ -155,20 +155,21 @@ class Conversation {
         {
           role: "system",
           content:
-            '你是桌面伙伴问问。根据空闲状态决定是否轻声邀请聊天。只返回 JSON：{"action":"nothing"或"ask_to_listen","confidence":0到1的数字,"text":"不超过120字的自然中文邀请"}。不确定时 nothing。',
+            '你是桌面伙伴问问。根据空闲状态和上次互动决定保持安静、自己路过、邀请猜方向或轻声聊天；避免重复玩法。只返回 JSON：{"action":"nothing"、"pass"、"guess"或"ask_to_listen","confidence":0到1的数字,"text":"不超过120字的自然中文邀请"}。不确定时 nothing。',
         },
         {
           role: "user",
           content: JSON.stringify({
             idleSeconds: summary.idleSeconds,
             hour: summary.hour,
+            lastOutcome: summary.lastOutcome,
           }),
         },
       ],
       (answer) => {
         const c = JSON.parse(answer);
         if (
-          !["nothing", "ask_to_listen"].includes(c.action) ||
+          !["nothing", "pass", "guess", "ask_to_listen"].includes(c.action) ||
           !Number.isFinite(c.confidence) ||
           c.confidence < 0 ||
           c.confidence > 1 ||
@@ -176,6 +177,12 @@ class Conversation {
           c.text.length > 120
         )
           throw Error("candidate");
+        if (
+          ["pass", "guess"].includes(c.action) &&
+          c.confidence >= 0.7 &&
+          allowed()
+        )
+          submit(c);
         if (
           c.action === "ask_to_listen" &&
           c.confidence >= 0.7 &&

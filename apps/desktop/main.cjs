@@ -96,6 +96,28 @@ const {
 let iconInteraction = null;
 let petTick, positionTimer, travelTick;
 let travel = { direction: -1, phase: "idle" };
+const {
+  PlayfulPet,
+  question,
+} = require("../../packages/core-services/playful-pet.cjs");
+const playful = new PlayfulPet();
+let caughtRunning = false;
+let chatInviteUntil = 0;
+let restUntil = 0;
+function interruptPlay() {
+  const waiting = playful.round?.phase === "waiting";
+  playful.round = null;
+  caughtRunning = false;
+  restUntil = 0;
+  chatInviteUntil = 0;
+  if (waiting) petState.say("", 0);
+}
+function ignoredInvite() {
+  if (store.state.usage.day === dayOf(new Date())) {
+    store.state.usage.ignored++;
+    store.save();
+  }
+}
 let dragging = null;
 let petReducedMotion = false;
 let air = { phase: "ground", grip: "body" },
@@ -140,6 +162,7 @@ function snapshot() {
     bubble: petState.get().text,
     petState: petState.get(),
     petTravel: travel,
+    guessId: playful.round?.phase === "waiting" ? playful.round.id : null,
     petAir: air,
     iconInteraction,
     petMotion: presence.manual ? presence.mode : "auto",
@@ -255,6 +278,7 @@ function sendConversation(payload) {
   if (typeof payload !== "string" || !payload.trim() || payload.length > 2000)
     throw Error("请输入 1–2000 字");
   if (!modelSettings.public().ready) throw Error("此版本尚未连接问问内置服务");
+  interruptPlay();
   lastConversationAt = Date.now();
   store.state.usage.ignored = 0;
   store.save();
@@ -274,6 +298,7 @@ async function start() {
     new (require("../../packages/core-services/conversation.cjs").Conversation)(
       {
         getConfig: () => modelSettings.get(),
+        fetch: (url, options) => session.defaultSession.fetch(url, options),
         onChange: () => {
           if (host) publish();
         },
@@ -392,6 +417,59 @@ async function start() {
   });
   travelTick = setInterval(() => {
     const now = Date.now();
+    if (chatInviteUntil && now >= chatInviteUntil) {
+      chatInviteUntil = 0;
+      ignoredInvite();
+    }
+    if (playful.round) {
+      const r = playful.round;
+      const settings = store.state.settings;
+      if (
+        !pet?.isVisible() ||
+        !petState.active ||
+        petReducedMotion ||
+        nativeTheme.prefersReducedMotion ||
+        !host
+          .list()
+          .some((m) => m.id === "autonomy" && m.status === "running") ||
+        (r.kind === "guess" &&
+          (!settings.proactiveEnabled ||
+            settings.silentDay === dayOf(new Date())))
+      ) {
+        interruptPlay();
+        resetTravel();
+        petState.set("idle");
+      } else {
+        const step = playful.step(now);
+        if (step?.timeout) {
+          ignoredInvite();
+          petState.say("", 0);
+        } else if (step) {
+          const b = pet.getBounds(),
+            area = screen.getDisplayMatching(b).workArea;
+          movePetWindow(
+            pet,
+            Math.max(area.x, Math.min(step.x, area.x + area.width - b.width)),
+            groundPosition(area, step.mode),
+          );
+          if (
+            travel.direction !== step.direction ||
+            petState.mode !== step.mode
+          ) {
+            travel = {
+              direction: step.direction,
+              phase: step.mode === "run" ? "running" : "idle",
+            };
+            petState.set(step.mode);
+          }
+          if (!playful.round) {
+            restUntil = now + 1800;
+            if (step.text) petState.say(step.text, 1800);
+          }
+        }
+        return;
+      }
+    }
     const state = petState.get();
     if (pet && !pet.isDestroyed() && pet.isVisible() && dragging) {
       const next = dragPosition(
@@ -465,6 +543,14 @@ async function start() {
       if (now < landedUntil) return;
       air = { phase: "ground", grip: "body" };
       resetTravel();
+      if (caughtRunning && pet?.isVisible() && state.active) {
+        caughtRunning = false;
+        const reaction = playful.catchReaction(now);
+        if (reaction === "sway") {
+          restUntil = now + 800;
+          petState.set("sway");
+        } else petState.say(reaction, 2400);
+      }
       publish();
     }
     if (pet && !pet.isDestroyed() && pet.isVisible()) {
@@ -530,6 +616,7 @@ async function start() {
       if (["active", "idle"].includes(powerMonitor.getSystemIdleState(180)))
         idleSeconds = powerMonitor.getSystemIdleTime();
     } catch {}
+    const previousMode = presence.mode;
     const mode = presence.tick({
       visible: !!pet?.isVisible(),
       enabled:
@@ -539,7 +626,29 @@ async function start() {
       idleSeconds,
       hour: new Date().getHours(),
     });
-    if (active)
+    if (
+      active &&
+      mode === "run" &&
+      previousMode !== "run" &&
+      !presence.manual &&
+      !playful.round &&
+      !travelBlocked &&
+      !petReducedMotion &&
+      !nativeTheme.prefersReducedMotion &&
+      air.phase === "ground" &&
+      !petState.get().text &&
+      pet?.isVisible() &&
+      Date.now() >= restUntil
+    ) {
+      const b = pet.getBounds();
+      playful.start(
+        "pass",
+        b,
+        screen.getDisplayMatching(b).workArea,
+        Date.now(),
+      );
+    }
+    if (active && !playful.round && Date.now() >= restUntil)
       petState.set(
         ["hug-icon", "nibble-icon"].includes(mode) && !iconInteraction
           ? "idle"
@@ -564,6 +673,7 @@ async function start() {
   });
   background.start();
   pet.on("hide", () => {
+    interruptPlay();
     chatWindow?.hide();
     dragging = null;
     iconInteraction = null;
@@ -573,18 +683,25 @@ async function start() {
     petState.set("idle");
   });
   const pausePresence = () => {
+    interruptPlay();
     presence.reset();
     resetTravel();
     petState.set("idle");
   };
+  powerMonitor.on("lock-screen", pausePresence);
   powerMonitor.on("suspend", pausePresence);
   powerMonitor.on("resume", pausePresence);
   app.once("will-quit", () => {
+    powerMonitor.off("lock-screen", pausePresence);
     powerMonitor.off("suspend", pausePresence);
     powerMonitor.off("resume", pausePresence);
   });
   const canInvite = () =>
     !quitting &&
+    !playful.round &&
+    !dragging &&
+    air.phase === "ground" &&
+    !petState.get().text &&
     !!pet?.isVisible() &&
     petState.active &&
     host.list().some((m) => m.id === "autonomy" && m.status === "running") &&
@@ -611,14 +728,45 @@ async function start() {
     if (idleSeconds < 180 || idleSeconds > 900) return;
     lastInviteAttempt = Date.now();
     void chat
-      .invite({ idleSeconds, hour: new Date().getHours() }, canInvite, (c) => {
-        const result = submit("autonomy", c);
-        if (result.allowed) {
-          store.state.usage.ignored += 1;
-          store.save();
-        }
-        return result;
-      })
+      .invite(
+        {
+          idleSeconds,
+          hour: new Date().getHours(),
+          lastOutcome: playful.lastOutcome,
+        },
+        canInvite,
+        (c) => {
+          if (["pass", "guess"].includes(c.action)) {
+            const b = pet.getBounds();
+            if (
+              presence.manual ||
+              petReducedMotion ||
+              nativeTheme.prefersReducedMotion ||
+              !playful.start(
+                c.action,
+                b,
+                screen.getDisplayMatching(b).workArea,
+                Date.now(),
+              )
+            )
+              return { allowed: false };
+            if (c.action === "pass") {
+              playful.lastOutcome = "自己路过";
+              return { allowed: true };
+            }
+            const result = submit("autonomy", {
+              action: "ask_to_listen",
+              confidence: c.confidence,
+              text: question,
+            });
+            if (!result.allowed) interruptPlay();
+            return result;
+          }
+          const result = submit("autonomy", c);
+          if (result.allowed) chatInviteUntil = Date.now() + 8000;
+          return result;
+        },
+      )
       .catch(() => {});
   }, 30000);
   powerMonitor.on("suspend", () => chat.cancel());
@@ -652,6 +800,7 @@ async function start() {
             else voiceHost.close();
             break;
           case "chat-open":
+            interruptPlay();
             openChat();
             break;
           case "model-save":
@@ -673,12 +822,14 @@ async function start() {
           case "snapshot":
             return { ok: true, data: snapshot() };
           case "settings":
+            interruptPlay();
             chat.cancel();
             store.updateSettings(payload);
             bus.emit("settings.changed", structuredClone(store.state.settings));
             store.audit("settings.updated");
             break;
           case "module":
+            interruptPlay();
             chat.cancel();
             if (
               !payload ||
@@ -703,6 +854,17 @@ async function start() {
                 .some((m) => m.id === "pet-presence" && m.status === "running"),
             );
             break;
+          case "pet-guess":
+            if (
+              sender !== pet ||
+              !pet.isVisible() ||
+              !playful.guess(payload?.id, payload?.choice, Date.now())
+            )
+              break;
+            store.state.usage.ignored = 0;
+            store.save();
+            petState.say("", 0);
+            break;
           case "pet-drag":
             iconInteraction = null;
             if (
@@ -711,6 +873,11 @@ async function start() {
             )
               throw Error("拖动参数无效");
             if (payload && pet.isVisible()) {
+              const running =
+                travel.phase === "running" ||
+                (petState.mode === "run" && air.phase === "ground");
+              interruptPlay();
+              caughtRunning = running;
               air = {
                 phase: "held",
                 grip: typeof payload === "string" ? payload : "body",
@@ -753,6 +920,7 @@ async function start() {
             if (payload) petState.extend();
             break;
           case "pet-mode":
+            interruptPlay();
             if (typeof payload !== "string") throw Error("动作参数无效");
             if (
               !host

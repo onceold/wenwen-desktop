@@ -17,6 +17,7 @@ function render(s) {
     );
   }
   const bubble = document.querySelector("#bubble");
+  document.querySelector("#guess-choices").hidden = !s.guessId;
   bubble.textContent = state.text;
   bubble.hidden = !state.text;
   document.body.dataset.mode = state.mode;
@@ -205,8 +206,16 @@ requestAnimationFrame(animateInteraction);
 
 document.querySelector("#chat-open").onclick = () =>
   window.treehole.command("chat-open");
-document.querySelector("#bubble").onclick = () =>
-  window.treehole.command("chat-open");
+document.querySelector("#bubble").onclick = () => {
+  if (!latest?.guessId) window.treehole.command("chat-open");
+};
+for (const button of document.querySelectorAll("[data-choice]")) {
+  button.onclick = () =>
+    window.treehole.command("pet-guess", {
+      id: latest?.guessId,
+      choice: Number(button.dataset.choice),
+    });
+}
 
 const toolsToggle = document.querySelector("#tools-toggle");
 const toolsPanel = document.querySelector("#pet-tools");
