@@ -43,6 +43,7 @@ class Conversation {
   cancel() {
     this.controller?.abort();
     this.controller = null;
+    this.isInvitation = false;
     this.onChange();
   }
   clear() {
@@ -57,6 +58,7 @@ class Conversation {
     const c = validateConfig(settings);
     const controller = new AbortController();
     this.controller = controller;
+    this.isInvitation = invitation;
     this.error = "";
     this.onChange();
     const timer = setTimeout(() => controller.abort(), 30000);
@@ -83,6 +85,8 @@ class Conversation {
         }),
       });
       if (!response.ok) {
+        if (invitation && response.status === 429)
+          this.inviteRetryAt = Date.now() + 30 * 60000;
         const hint =
           {
             400: "请检查模型名称和请求参数",
@@ -124,7 +128,10 @@ class Conversation {
         this.error = controller.signal.aborted ? "请求已停止或超时" : failure;
     } finally {
       clearTimeout(timer);
-      if (this.controller === controller) this.controller = null;
+      if (this.controller === controller) {
+        this.controller = null;
+        this.isInvitation = false;
+      }
       this.onChange();
     }
   }
@@ -149,13 +156,14 @@ class Conversation {
     );
   }
   async invite(summary, allowed, submit) {
-    if (this.controller || !allowed()) return;
+    if (this.controller || Date.now() < (this.inviteRetryAt || 0) || !allowed())
+      return;
     await this.request(
       [
         {
           role: "system",
           content:
-            '你是桌面伙伴问问。根据空闲状态和上次互动决定保持安静、自己路过、邀请猜方向或轻声聊天；避免重复玩法。只返回 JSON：{"action":"nothing"、"pass"、"guess"或"ask_to_listen","confidence":0到1的数字,"text":"不超过120字的自然中文邀请"}。不确定时 nothing。',
+            "你是俏皮的小狐问问。自然地穿插互动：greet 用一句原创中文气泡打招呼、说小玩笑或分享心情，不要求回答；ask_to_listen 发出一句聊天邀请；guess 邀请猜左右方向；pass 自己跑一圈；nothing 保持安静。用户刚操作鼠标键盘时优先短气泡或安静。参考上次表现，避免重复。不可假装看到用户或屏幕。只输出 JSON 对象，包含 action、0 到 1 的数字 confidence、字符串 text。greet 和聊天邀请需提供 1 到 120 字的文案，其余动作可用空串。",
         },
         {
           role: "user",
@@ -163,13 +171,16 @@ class Conversation {
             idleSeconds: summary.idleSeconds,
             hour: summary.hour,
             lastOutcome: summary.lastOutcome,
+            previousLine: summary.previousLine,
           }),
         },
       ],
       (answer) => {
         const c = JSON.parse(answer);
         if (
-          !["nothing", "pass", "guess", "ask_to_listen"].includes(c.action) ||
+          !["nothing", "pass", "guess", "greet", "ask_to_listen"].includes(
+            c.action,
+          ) ||
           !Number.isFinite(c.confidence) ||
           c.confidence < 0 ||
           c.confidence > 1 ||
@@ -183,6 +194,13 @@ class Conversation {
           allowed()
         )
           submit(c);
+        if (
+          c.action === "greet" &&
+          c.confidence >= 0.7 &&
+          c.text.trim() &&
+          allowed()
+        )
+          submit({ ...c, text: c.text.trim() });
         if (
           c.action === "ask_to_listen" &&
           c.confidence >= 0.7 &&

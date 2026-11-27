@@ -72,7 +72,9 @@
             ><strong
               ><b id="budget-count">0</b
               ><em> / <span id="budget-limit">4</span> 次</em></strong
-            ><small>每次至少间隔 90 分钟</small>
+            ><small
+              >每次至少间隔 <span id="budget-interval">5</span> 分钟</small
+            >
           </article>
           <article>
             <span>功能连接</span><strong id="module-count">—</strong
@@ -146,13 +148,13 @@
                 name="dailyLimit"
                 type="number"
                 min="0"
-                max="4"
+                max="24"
                 required /></label
             ><label
               >最小间隔（分钟）<input
                 name="minIntervalMinutes"
                 type="number"
-                min="90"
+                min="2"
                 max="1440"
                 required /></label
             ><label
@@ -173,6 +175,9 @@
           </div>
           <p>相同开始与结束时间表示全天静默。按电脑本地日期计算每日预算。</p>
           <div class="actions">
+            <button id="active-rhythm" type="button">
+              填入活跃频率（5 分钟 / 每天 10 次）
+            </button>
             <button class="primary" type="submit">保存设置</button
             ><button id="silent" type="button">今天保持安静</button
             ><button id="unsilent" type="button">取消今日静默</button>

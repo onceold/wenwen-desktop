@@ -71,6 +71,7 @@ let chat,
   modelSettings,
   chatTick,
   lastInviteAttempt = 0,
+  previousLine = "",
   lastConversationAt = 0;
 let chatWindow;
 let voiceHost;
@@ -142,7 +143,7 @@ function snapshot() {
     chat: chat
       ? {
           messages: chat.messages,
-          busy: !!chat.controller,
+          busy: !!chat.controller && !chat.isInvitation,
           error: chat.error,
           config: modelSettings.public(),
         }
@@ -274,6 +275,7 @@ function submit(id, c) {
   return result;
 }
 function sendConversation(payload) {
+  if (chat.isInvitation) chat.cancel();
   if (chat.controller) throw Error("正在回复，请稍候或停止");
   if (typeof payload !== "string" || !payload.trim() || payload.length > 2000)
     throw Error("请输入 1–2000 字");
@@ -712,8 +714,8 @@ async function start() {
       smoke ||
       !modelSettings.public().ready ||
       chat.controller ||
-      Date.now() - lastInviteAttempt < 300000 ||
-      Date.now() - lastConversationAt < 900000 ||
+      Date.now() - lastInviteAttempt < 120000 ||
+      Date.now() - lastConversationAt < 120000 ||
       !canInvite()
     )
       return;
@@ -725,7 +727,8 @@ async function start() {
     } catch {
       return;
     }
-    if (idleSeconds < 180 || idleSeconds > 900) return;
+    if (!Number.isFinite(idleSeconds) || idleSeconds < 0 || idleSeconds > 900)
+      return;
     lastInviteAttempt = Date.now();
     void chat
       .invite(
@@ -733,6 +736,7 @@ async function start() {
           idleSeconds,
           hour: new Date().getHours(),
           lastOutcome: playful.lastOutcome,
+          previousLine,
         },
         canInvite,
         (c) => {
@@ -762,8 +766,19 @@ async function start() {
             if (!result.allowed) interruptPlay();
             return result;
           }
-          const result = submit("autonomy", c);
-          if (result.allowed) chatInviteUntil = Date.now() + 8000;
+          if (c.text.trim() === previousLine) return { allowed: false };
+          const greeting = c.action === "greet";
+          const result = submit(
+            "autonomy",
+            greeting ? { ...c, action: "soft_nudge" } : c,
+          );
+          if (result.allowed) {
+            previousLine = c.text.trim();
+            playful.lastOutcome = greeting
+              ? "说了一句气泡问候"
+              : "发出了聊天邀请";
+            if (!greeting) chatInviteUntil = Date.now() + 8000;
+          }
           return result;
         },
       )

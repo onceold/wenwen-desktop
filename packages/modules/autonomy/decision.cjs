@@ -38,7 +38,7 @@ function decide(input) {
     input.contextReliable !== true ||
     input.risk !== false ||
     !Number.isFinite(input.idleSeconds) ||
-    input.idleSeconds < 180 ||
+    input.idleSeconds < 0 ||
     input.idleSeconds > 900
   )
     return nothing;

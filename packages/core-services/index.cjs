@@ -3,8 +3,8 @@ const path = require("node:path");
 const { EventEmitter } = require("node:events");
 const defaults = Object.freeze({
   proactiveEnabled: false,
-  dailyLimit: 4,
-  minIntervalMinutes: 90,
+  dailyLimit: 10,
+  minIntervalMinutes: 5,
   quietStart: 0,
   quietEnd: 7,
   silentDay: "",
@@ -33,8 +33,8 @@ function validateSettings(p) {
     )
       throw Error("日期格式错误");
     const ranges = {
-      dailyLimit: [0, 4],
-      minIntervalMinutes: [90, 1440],
+      dailyLimit: [0, 24],
+      minIntervalMinutes: [2, 1440],
       quietStart: [0, 23],
       quietEnd: [0, 23],
     };

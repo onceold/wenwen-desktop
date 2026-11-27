@@ -128,3 +128,36 @@ test("HTTP failures report actionable status without response data", async () =>
     assert.deepEqual(chat.messages, []);
   }
 });
+
+test("model greeting goes to the bubble without starting a chat", async () => {
+  const chat = new Conversation({
+    getConfig: () => config,
+    fetch: async () =>
+      new Response(
+        JSON.stringify({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  action: "greet",
+                  confidence: 1,
+                  text: "  尾巴先来打个招呼！  ",
+                }),
+              },
+            },
+          ],
+        }),
+      ),
+  });
+  const seen = [];
+  await chat.invite(
+    { idleSeconds: 0 },
+    () => true,
+    (c) => {
+      seen.push(c.text);
+      return { allowed: true };
+    },
+  );
+  assert.deepEqual(seen, ["尾巴先来打个招呼！"]);
+  assert.deepEqual(chat.messages, []);
+});

@@ -27,6 +27,7 @@ function render(s) {
     : "默认保持安静";
   $("#rule-reason").textContent = s.rule.reason;
   $("#budget-count").textContent = s.usage.count;
+  $("#budget-interval").textContent = s.settings.minIntervalMinutes;
   $("#budget-limit").textContent = s.settings.dailyLimit;
   $("#module-count").textContent =
     `${s.modules.filter((m) => m.status === "running").length} 个模块运行中`;
@@ -107,6 +108,13 @@ $("#background").onclick = () => act(() => command("background"));
 $("#settings-form").oninput = () => {
   dirty = true;
 };
+$("#active-rhythm").onclick = () => {
+  const f = $("#settings-form");
+  dirty = true;
+  f.elements.minIntervalMinutes.value = 5;
+  f.elements.dailyLimit.value = 10;
+  status("已填入活跃频率，点击保存设置后生效");
+};
 $("#settings-form").onsubmit = (e) => {
   e.preventDefault();
   act(async () => {
@@ -158,7 +166,7 @@ function checkAutonomy(simulate) {
       result =
         "保持安静：当前空闲 " +
         r.idleSeconds +
-        " 秒，邀请的空闲范围为 180–900 秒。操作鼠标或键盘会重新计时";
+        " 秒，邀请的空闲范围为 0–900 秒，离开电脑过久时暂停互动";
     $("#autonomy-result").textContent =
       (simulate ? "模拟空闲 5 分钟 · " : "实测 · ") + result + "。";
   });

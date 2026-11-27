@@ -10,12 +10,12 @@ const input = {
   risk: false,
 };
 test("autonomy respects idle boundaries and defaults to silence", () => {
-  for (const seconds of [180, 900])
+  for (const seconds of [0, 1, 179, 180, 900])
     assert.equal(
       decide({ ...input, idleSeconds: seconds }).action,
       "ask_to_listen",
     );
-  for (const seconds of [179, 901, -1, NaN, Infinity, "180"])
+  for (const seconds of [901, -1, NaN, Infinity, "180"])
     assert.equal(decide({ ...input, idleSeconds: seconds }).action, "nothing");
   for (const patch of [
     { proactiveEnabled: false },
