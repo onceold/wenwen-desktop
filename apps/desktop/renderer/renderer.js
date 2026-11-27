@@ -10,7 +10,16 @@ function status(text) {
   $("#save-status").textContent = text;
 }
 function render(s) {
+  if (
+    state &&
+    (JSON.stringify(state.settings) !== JSON.stringify(s.settings) ||
+      JSON.stringify(state.modules) !== JSON.stringify(s.modules))
+  )
+    $("#autonomy-result").textContent = "";
   state = s;
+  $("#autonomy-saved").textContent = s.settings.proactiveEnabled
+    ? "已保存：允许主动开口"
+    : "已保存：主动开口已关闭";
   renderChat(s.chat);
   $(".version").textContent = `主体预览版 / ${s.version}`;
   $("#proactive-status").textContent = s.settings.proactiveEnabled
@@ -132,16 +141,30 @@ $("#unsilent").onclick = () =>
 window.treehole.subscribe(render);
 act(async () => render(await command("snapshot")));
 
-$("#autonomy-check").onclick = () =>
-  act(async () => {
-    const r = await command("autonomy-check");
+function checkAutonomy(simulate) {
+  return act(async () => {
+    const r = await command(
+      "autonomy-check",
+      simulate ? "simulate-idle" : undefined,
+    );
+    let result;
+    if (!r.rule.allowed) result = "保持安静：" + r.rule.reason;
+    else if (!r.moduleRunning) result = "保持安静：自主行动模块已停用";
+    else if (!r.contextReliable || r.idleSeconds < 0)
+      result = "保持安静：无法取得可用的系统空闲状态";
+    else if (r.candidate.action === "ask_to_listen")
+      result = "当前适合轻声询问，最终由模型决定";
+    else
+      result =
+        "保持安静：当前空闲 " +
+        r.idleSeconds +
+        " 秒，邀请的空闲范围为 180–900 秒。操作鼠标或键盘会重新计时";
     $("#autonomy-result").textContent =
-      r.candidate.action === "ask_to_listen"
-        ? "当前适合轻声询问。这里只检查条件，不会发出邀请。"
-        : !r.rule.allowed
-          ? `保持安静：${r.rule.reason}。`
-          : "保持安静：模块停用、上下文不可用或空闲时间不在 3–15 分钟内。";
+      (simulate ? "模拟空闲 5 分钟 · " : "实测 · ") + result + "。";
   });
+}
+$("#autonomy-check").onclick = () => checkAutonomy(false);
+$("#autonomy-simulate").onclick = () => checkAutonomy(true);
 
 let chatConfigLoaded = false,
   chatSignature = "";

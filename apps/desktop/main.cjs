@@ -994,6 +994,10 @@ async function start() {
                 powerMonitor.getSystemIdleState(180),
               );
             } catch {}
+            if (payload === "simulate-idle") idleSeconds = 300;
+            const moduleRunning = host
+              .list()
+              .some((m) => m.id === "autonomy" && m.status === "running");
             const candidate = host.evaluate("autonomy", {
               proactiveEnabled: store.state.settings.proactiveEnabled,
               policyAllowed: rule.allowed,
@@ -1005,6 +1009,7 @@ async function start() {
               ok: true,
               data: {
                 candidate,
+                moduleRunning,
                 rule,
                 idleSeconds,
                 contextReliable,

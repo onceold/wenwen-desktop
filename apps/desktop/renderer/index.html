@@ -117,18 +117,16 @@
         <article class="panel">
           <h3>自主行动条件检查</h3>
           <p>检查当前规则及系统空闲时间，仅评估，不弹出邀请、不扣预算。</p>
+          <p id="autonomy-saved"></p>
           <button id="autonomy-check">检查当前陪伴条件</button>
-          <p id="autonomy-result" role="status" aria-live="polite">
-            自动邀请尚未启用。
-          </p>
+          <button id="autonomy-simulate">模拟空闲 5 分钟</button>
+          <p id="autonomy-result" role="status" aria-live="polite"></p>
         </article>
         <div id="module-list" class="module-grid"></div>
         <article class="panel">
           <h3>待接入能力</h3>
-          <p>规则调度 · LLM 决策 · 语音交互 · 记忆管理 · 对话回赠 · 知乎检索</p>
-          <p>
-            自主行动已支持手动条件检查；自动邀请待规则调度接入，当前不联网。
-          </p>
+          <p>记忆管理 · 对话回赠 · 知乎检索</p>
+          <p>开启主动开口后，满足条件时，问问可请求模型决定是否邀请。</p>
         </article>
       </section>
       <section id="settings" class="view" hidden>

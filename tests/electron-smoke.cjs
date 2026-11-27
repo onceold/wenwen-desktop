@@ -562,6 +562,26 @@ module.exports = async ({
     assert.deepEqual(afterMotion.data.usage, beforeMotion.data.usage);
     await run(`window.treehole.command('pet-mode','auto')`);
     const beforeDecision = await run(`window.treehole.command('snapshot')`);
+    const savedSwitch = await run(`(async()=>{
+      const f=document.querySelector('#settings-form'), box=f.elements.proactiveEnabled;
+      const before=box.checked;
+      box.click(); f.requestSubmit();
+      for(let i=0;i<50;i++){if((await window.treehole.command('snapshot')).data.settings.proactiveEnabled!==before)break;await new Promise(r=>setTimeout(r,20));}
+      const saved=(await window.treehole.command('snapshot')).data.settings.proactiveEnabled;
+      const label=document.querySelector('#autonomy-saved').textContent;
+      const beforeUsage=(await window.treehole.command('snapshot')).data.usage;
+      const simulated=(await window.treehole.command('autonomy-check','simulate-idle')).data;
+      const afterUsage=(await window.treehole.command('snapshot')).data.usage;
+      await window.treehole.command('settings',{proactiveEnabled:before});
+      return {before,saved,label,simulated,beforeUsage,afterUsage};
+    })()`);
+    assert.notEqual(savedSwitch.saved, savedSwitch.before);
+    assert.equal(
+      savedSwitch.label,
+      savedSwitch.saved ? "已保存：允许主动开口" : "已保存：主动开口已关闭",
+    );
+    assert.equal(savedSwitch.simulated.idleSeconds, 300);
+    assert.deepEqual(savedSwitch.beforeUsage, savedSwitch.afterUsage);
     const decision = await run(`window.treehole.command('autonomy-check')`);
     assert.equal(decision.ok, true);
     assert.equal(decision.data.automatic, false);
