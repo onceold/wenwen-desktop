@@ -27,6 +27,20 @@ function render(s) {
       const p = document.createElement("p");
       p.className = m.role;
       p.textContent = (m.role === "user" ? "你：" : "问问：") + m.content;
+      if (m.role === "user") {
+        const button = document.createElement("button");
+        button.textContent = "记住";
+        button.type = "button";
+        button.onclick = () =>
+          openMemoryEditor({
+            content: (window.getSelection()?.toString() || m.content).slice(
+              0,
+              500,
+            ),
+            reason: "用户在聊天中确认",
+          });
+        p.append(" ", button);
+      }
       return p;
     }),
   );

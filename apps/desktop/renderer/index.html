@@ -9,6 +9,7 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>问问</title>
     <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="memory.css" />
   </head>
   <body>
     <aside>
@@ -105,9 +106,7 @@
           <article class="panel roadmap">
             <span class="eyebrow">GROWING SLOWLY</span>
             <h3>问问正在慢慢长大</h3>
-            <p>
-              主体已就绪。语音、记忆和更自然的陪伴，<br />将作为独立模块陆续接入。
-            </p>
+            <p>从桌宠打开聊天，或在工作台管理已保存的记忆。</p>
             <button data-view="modules">查看模块进度 →</button>
           </article>
         </div>
@@ -127,7 +126,7 @@
         <div id="module-list" class="module-grid"></div>
         <article class="panel">
           <h3>待接入能力</h3>
-          <p>记忆管理 · 对话回赠 · 知乎检索</p>
+          <p>对话回赠 · 知乎检索</p>
           <p>开启主动开口后，满足条件时，问问可请求模型决定是否邀请。</p>
         </article>
       </section>
@@ -191,8 +190,8 @@
           </p>
         </article>
       </section>
-      <section class="panel" aria-label="与问问聊天">
-        <h2>和问问聊聊</h2>
+      <section class="panel" aria-label="模型设置">
+        <h2>模型连接</h2>
         <p>
           文字、语音转写和必要的近期对话将发送至问问内置服务及模型供应商；原始录音不上传。使用自定义模型时，文字直接发往该接口。
         </p>
@@ -225,23 +224,15 @@
             </button>
           </form>
         </details>
-        <div id="chat-messages" role="log" aria-label="对话记录"></div>
-        <p id="chat-status" role="status"></p>
-        <form id="chat-form">
-          <label
-            >想对问问说什么<textarea
-              id="chat-input"
-              maxlength="2000"
-              rows="3"
-              required
-            ></textarea>
-          </label>
-          <div class="actions">
-            <button id="chat-send" type="submit">发送</button
-            ><button id="chat-stop" type="button">停止回复</button
-            ><button id="chat-clear" type="button">清空对话</button>
-          </div>
-        </form>
+      </section>
+      <section class="panel" aria-label="记忆管理">
+        <h2>记忆管理</h2>
+        <p>记忆保存在本机。勾选允许后，聊天时才会将相关记忆发给模型。</p>
+        <button id="memory-add">新增记忆</button>
+        <button id="memory-import">从旧版导入</button>
+        <button id="memory-refresh">刷新列表</button>
+        <div id="memory-list"></div>
+        <p id="memory-status" role="status"></p>
       </section>
       <footer>
         <span>安静陪伴，不催促，也不打扰。</span
@@ -250,6 +241,34 @@
         >
       </footer>
     </main>
+    <dialog id="memory-editor">
+      <form id="memory-fields">
+        <h2>保存记忆</h2>
+        <label
+          >记住什么<textarea name="content" required maxlength="500"></textarea>
+        </label>
+        <label>保存原因<input name="reason" required maxlength="160" /></label>
+        <label
+          >层级<select name="level">
+            <option>工作</option>
+            <option>情景</option>
+            <option selected>语义</option>
+            <option>核心</option>
+          </select></label
+        >
+        <label
+          >到期日（当天结束后休眠）<input type="date" name="expiry"
+        /></label>
+        <label><input type="checkbox" name="pinned" />钉住</label>
+        <label
+          ><input type="checkbox" name="allowed" />允许聊天时发送给模型</label
+        >
+        <p role="status" id="memory-error"></p>
+        <button type="button" id="memory-cancel">取消</button
+        ><button type="submit">保存记忆</button>
+      </form>
+    </dialog>
+    <script src="memory-ui.js"></script>
     <script src="renderer.js"></script>
   </body>
 </html>

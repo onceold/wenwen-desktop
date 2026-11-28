@@ -1,0 +1,32 @@
+#memory-editor {
+  color: #243747;
+  background: #fff;
+  border: 1px solid #b7cbd9;
+  border-radius: 14px;
+  padding: 18px;
+  width: min(90vw, 410px);
+  max-height: 90vh;
+  overflow: auto;
+}
+#memory-editor::backdrop {
+  background: rgb(24 38 53 / 35%);
+}
+#memory-fields {
+  display: grid;
+  gap: 8px;
+}
+#memory-fields label {
+  display: block;
+}
+#memory-fields textarea,
+#memory-fields input:not([type="checkbox"]),
+#memory-fields select {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+}
+#memory-list article {
+  padding: 12px 0;
+  border-bottom: 1px solid #dae3e8;
+  overflow-wrap: anywhere;
+}

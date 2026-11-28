@@ -73,7 +73,15 @@ let chat,
   lastInviteAttempt = 0,
   previousLine = "",
   lastConversationAt = 0;
-let chatWindow;
+let chatWindow, memory;
+function memoryStore() {
+  if (!memory)
+    memory =
+      new (require("../../packages/core-services/memory.cjs").MemoryStore)(
+        path.join(data, "memory"),
+      );
+  return memory;
+}
 let voiceHost;
 let main,
   pet,
@@ -137,12 +145,12 @@ function resetTravel() {
 const presence = new PresenceCycle((input) => host.evaluate("autonomy", input));
 
 const html = (name) => path.join(__dirname, "renderer", name + ".html");
-function snapshot() {
+function snapshot(recipient) {
   const now = new Date();
   return {
     chat: chat
       ? {
-          messages: chat.messages,
+          messages: recipient && recipient === chatWindow ? chat.messages : [],
           busy: !!chat.controller && !chat.isInvitation,
           error: chat.error,
           config: modelSettings.public(),
@@ -178,7 +186,8 @@ function snapshot() {
 }
 function publish() {
   for (const w of [main, pet, chatWindow])
-    if (w && !w.isDestroyed()) w.webContents.send("treehole:state", snapshot());
+    if (w && !w.isDestroyed())
+      w.webContents.send("treehole:state", snapshot(w));
 }
 function create(name, options) {
   const w = new BrowserWindow({
@@ -284,7 +293,13 @@ function sendConversation(payload) {
   lastConversationAt = Date.now();
   store.state.usage.ignored = 0;
   store.save();
-  void chat.reply(payload).catch(() => {
+  let memories = [];
+  try {
+    memories = memoryStore().context(payload);
+  } catch {
+    /* Keep chat available if the local database cannot be opened. */
+  }
+  void chat.reply(payload, memories).catch(() => {
     chat.error = "模型配置不可用，请重新保存";
     publish();
   });
@@ -815,8 +830,37 @@ async function start() {
             else voiceHost.close();
             break;
           case "chat-open":
+            if (sender !== pet) throw Error("请在桌宠打开聊天");
             interruptPlay();
             openChat();
+            break;
+          case "memory-list":
+            if (sender !== main) throw Error("请在工作台管理记忆");
+            return { ok: true, data: memoryStore().list() };
+          case "memory-save":
+            if (sender !== main && !(sender === chatWindow && !payload?.id))
+              throw Error("无法保存记忆");
+            memoryStore().save(
+              payload,
+              sender === chatWindow ? "聊天确认" : "手动新增",
+            );
+            if (payload.id) chat.invalidateHistory();
+            break;
+          case "memory-import": {
+            if (sender !== main) throw Error("请在工作台导入记忆");
+            const selection = await dialog.showOpenDialog(main, {
+              title: "选择旧版本 runtime/memory/memory.sqlite",
+              properties: ["openFile"],
+              filters: [{ name: "SQLite 记忆库", extensions: ["sqlite"] }],
+            });
+            if (!selection.canceled)
+              memoryStore().importFile(selection.filePaths[0]);
+            break;
+          }
+          case "memory-delete":
+            if (sender !== main) throw Error("请在工作台删除记忆");
+            memoryStore().remove(payload);
+            chat.invalidateHistory();
             break;
           case "model-save":
             if (sender !== main) throw Error("请在工作台配置模型");
@@ -824,18 +868,19 @@ async function start() {
             chat.clear();
             break;
           case "chat-send":
-            if (![main, chatWindow].includes(sender))
-              throw Error("请在聊天窗口发送消息");
+            if (sender !== chatWindow) throw Error("请在聊天窗口发送消息");
             sendConversation(payload);
             break;
           case "chat-stop":
+            if (sender !== chatWindow) throw Error("请在聊天窗口停止");
             chat.cancel();
             break;
           case "chat-clear":
+            if (sender !== chatWindow) throw Error("请在聊天窗口清空");
             chat.clear();
             break;
           case "snapshot":
-            return { ok: true, data: snapshot() };
+            return { ok: true, data: snapshot(sender) };
           case "settings":
             interruptPlay();
             chat.cancel();
@@ -1050,7 +1095,7 @@ async function start() {
             throw Error("未知命令");
         }
         publish();
-        return { ok: true, data: snapshot() };
+        return { ok: true, data: snapshot(sender) };
       } catch (e) {
         store.audit("command.failed", {
           command: String(command).slice(0, 40),
@@ -1085,6 +1130,7 @@ app.on("before-quit", (event) => {
   event.preventDefault();
   quitting = true;
   voiceHost?.close();
+  memory?.db.close();
   clearInterval(chatTick);
   chat?.cancel();
   clearInterval(petTick);

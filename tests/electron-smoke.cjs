@@ -163,13 +163,28 @@ module.exports = async ({
       ]);
     }
     assert.equal(voice.isDestroyed(), true);
+    const saved = await chatWindow.webContents.executeJavaScript(
+      `window.treehole.command("memory-save",{content:"冒烟记忆",level:"工作",reason:"验证",pinned:false,allowed:false,expires:null})`,
+    );
+    assert.equal(saved.ok, true, saved.error?.message);
+    const listed = await run(`window.treehole.command("memory-list")`);
+    const item = listed.data.find((row) => row.content === "冒烟记忆");
+    assert.equal(item.source, "聊天确认");
+    assert.equal(
+      (
+        await run(
+          `window.treehole.command("memory-delete",${JSON.stringify(item.id)})`,
+        )
+      ).ok,
+      true,
+    );
     chatWindow.close();
     if (backgroundStart) pet.hide();
     else pet.showInactive();
     const chatUi = await run(
       `({form:!!document.querySelector('#chat-form'),config:!!document.querySelector('#model-form')})`,
     );
-    assert.equal(chatUi.form, true);
+    assert.equal(chatUi.form, false);
     assert.equal(chatUi.config, true);
     const emptyChat = await run(`window.treehole.command('chat-send','')`);
     assert.equal(emptyChat.ok, false);

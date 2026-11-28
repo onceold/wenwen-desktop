@@ -8,6 +8,7 @@
     />
     <title>和问问聊聊</title>
     <link rel="stylesheet" href="chat.css" />
+    <link rel="stylesheet" href="memory.css" />
   </head>
   <body>
     <header>
@@ -37,6 +38,34 @@
       </div>
       <small>Enter 发送 · Shift + Enter 换行</small>
     </form>
+    <dialog id="memory-editor">
+      <form id="memory-fields">
+        <h2>保存记忆</h2>
+        <label
+          >记住什么<textarea name="content" required maxlength="500"></textarea>
+        </label>
+        <label>保存原因<input name="reason" required maxlength="160" /></label>
+        <label
+          >层级<select name="level">
+            <option>工作</option>
+            <option>情景</option>
+            <option selected>语义</option>
+            <option>核心</option>
+          </select></label
+        >
+        <label
+          >到期日（当天结束后休眠）<input type="date" name="expiry"
+        /></label>
+        <label><input type="checkbox" name="pinned" />钉住</label>
+        <label
+          ><input type="checkbox" name="allowed" />允许聊天时发送给模型</label
+        >
+        <p role="status" id="memory-error"></p>
+        <button type="button" id="memory-cancel">取消</button
+        ><button type="submit">保存记忆</button>
+      </form>
+    </dialog>
+    <script src="memory-ui.js"></script>
     <script src="chat.js"></script>
   </body>
 </html>

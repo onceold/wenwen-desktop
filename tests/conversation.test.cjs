@@ -161,3 +161,33 @@ test("model greeting goes to the bubble without starting a chat", async () => {
   assert.deepEqual(seen, ["尾巴先来打个招呼！"]);
   assert.deepEqual(chat.messages, []);
 });
+test("memory context goes only to its authorized turn and late replies are discarded", async () => {
+  const sent = [];
+  let finish;
+  const chat = new Conversation({
+    getConfig: () => config,
+    fetch: async (_, options) => {
+      sent.push(JSON.parse(options.body).messages);
+      return new Promise((resolve) => {
+        finish = () =>
+          resolve(
+            new Response(
+              JSON.stringify({
+                choices: [{ message: { content: "记忆相关回复" } }],
+              }),
+            ),
+          );
+      });
+    },
+  });
+  const first = chat.reply("你好", ["私人偏好"]);
+  finish();
+  await first;
+  assert.match(JSON.stringify(sent[0]), /私人偏好/);
+  const second = chat.reply("下一句");
+  assert.doesNotMatch(JSON.stringify(sent[1]), /私人偏好|记忆相关回复/);
+  chat.invalidateHistory();
+  finish();
+  await second;
+  assert.equal(chat.messages.length, 2);
+});

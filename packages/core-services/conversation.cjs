@@ -37,6 +37,7 @@ class Conversation {
   constructor({ getConfig, fetch = globalThis.fetch, onChange = () => {} }) {
     Object.assign(this, { getConfig, fetch, onChange });
     this.messages = [];
+    this.history = [];
     this.error = "";
     this.controller = null;
   }
@@ -49,6 +50,7 @@ class Conversation {
   clear() {
     this.cancel();
     this.messages = [];
+    this.history = [];
     this.error = "";
     this.onChange();
   }
@@ -135,7 +137,11 @@ class Conversation {
       this.onChange();
     }
   }
-  async reply(text) {
+  invalidateHistory() {
+    this.cancel();
+    this.history = [];
+  }
+  async reply(text, memories = []) {
     if (typeof text !== "string" || !text.trim() || text.length > 2000)
       throw Error("请输入 1–2000 字");
     const user = { role: "user", content: text.trim() };
@@ -146,10 +152,26 @@ class Conversation {
           content:
             "你是问问，一个温和、简洁的桌面陪伴伙伴。用中文自然交谈，不假装看到屏幕或知道未提供的信息。",
         },
-        ...this.messages.slice(-12),
+        ...this.history.slice(memories.length ? -10 : -12),
+        ...(memories.length
+          ? [
+              {
+                role: "user",
+                content:
+                  "以下是我允许用于本次聊天的背景资料：" +
+                  JSON.stringify(memories),
+              },
+            ]
+          : []),
         user,
       ],
       (answer) => {
+        if (!memories.length)
+          this.history = [
+            ...this.history,
+            user,
+            { role: "assistant", content: answer },
+          ].slice(-12);
         this.messages.push(user, { role: "assistant", content: answer });
         this.messages = this.messages.slice(-40);
       },

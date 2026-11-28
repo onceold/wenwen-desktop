@@ -174,39 +174,13 @@ function checkAutonomy(simulate) {
 $("#autonomy-check").onclick = () => checkAutonomy(false);
 $("#autonomy-simulate").onclick = () => checkAutonomy(true);
 
-let chatConfigLoaded = false,
-  chatSignature = "";
+let chatConfigLoaded = false;
 function renderChat(c) {
-  if (!c) return;
-  if (!chatConfigLoaded) {
-    const f = $("#model-form");
-    f.elements.baseUrl.value = c.config.baseUrl;
-    f.elements.model.value = c.config.model;
-    chatConfigLoaded = true;
-  }
-  $("#chat-status").textContent = c.busy
-    ? "问问正在思考…"
-    : c.error ||
-      (c.config.builtIn
-        ? c.config.ready
-          ? "问问内置服务"
-          : "此版本尚未连接问问内置服务"
-        : c.config.model
-          ? "模型已配置" + (c.config.hasKey ? " · 密钥已加密保存" : "")
-          : "请先配置模型连接");
-  $("#chat-send").disabled = c.busy;
-  $("#chat-stop").disabled = !c.busy;
-  const signature = JSON.stringify(c.messages);
-  if (signature === chatSignature) return;
-  chatSignature = signature;
-  $("#chat-messages").replaceChildren(
-    ...c.messages.map((m) => {
-      const p = document.createElement("p");
-      p.textContent = (m.role === "user" ? "你：" : "问问：") + m.content;
-      return p;
-    }),
-  );
-  $("#chat-messages").scrollTop = $("#chat-messages").scrollHeight;
+  if (!c || chatConfigLoaded) return;
+  const form = $("#model-form");
+  form.elements.baseUrl.value = c.config.baseUrl;
+  form.elements.model.value = c.config.model;
+  chatConfigLoaded = true;
 }
 $("#model-form").onsubmit = (e) => {
   e.preventDefault();
@@ -231,12 +205,3 @@ $("#use-builtin").onclick = () =>
     await command("model-save", { mode: "builtin" });
     $("#model-form").reset();
   });
-$("#chat-form").onsubmit = (e) => {
-  e.preventDefault();
-  act(async () => {
-    await command("chat-send", $("#chat-input").value);
-    $("#chat-input").value = "";
-  });
-};
-$("#chat-stop").onclick = () => act(() => command("chat-stop"));
-$("#chat-clear").onclick = () => act(() => command("chat-clear"));
