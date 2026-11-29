@@ -103,6 +103,7 @@ class MemoryStore {
   importFile(file) {
     const old = new DatabaseSync(file, { readOnly: true });
     try {
+      old.exec("BEGIN");
       if (
         old.prepare("PRAGMA quick_check").get().quick_check !== "ok" ||
         old.prepare("PRAGMA user_version").get().user_version !== 1
@@ -110,6 +111,20 @@ class MemoryStore {
         throw Error("无法识别旧记忆库");
       this.db.exec("BEGIN");
       try {
+        const rememberDeletion = this.db.prepare(
+          "INSERT OR IGNORE INTO forgotten(id) VALUES(?)",
+        );
+        for (const { id } of old
+          .prepare("SELECT id FROM forgotten")
+          .iterate()) {
+          if (typeof id !== "string" || !id) throw Error("旧删除记录无效");
+          rememberDeletion.run(id);
+        }
+        const removed = this.db
+          .prepare(
+            "DELETE FROM memories WHERE id IN (SELECT id FROM forgotten)",
+          )
+          .run().changes;
         const insert = this.db.prepare(
           "INSERT OR IGNORE INTO memories(id,content,level,source,reason,created,updated,expires,pinned,allowed) SELECT ?,?,?,?,?,?,?,?,?,0 WHERE NOT EXISTS(SELECT 1 FROM forgotten WHERE id=?)",
         );
@@ -137,7 +152,9 @@ class MemoryStore {
             row.id,
           );
         }
+        old.exec("COMMIT");
         this.db.exec("COMMIT");
+        return removed;
       } catch (error) {
         this.db.exec("ROLLBACK");
         throw error;

@@ -81,3 +81,41 @@ test("work memory decays while pinned memory still expires", () => {
   assert.equal(stateOf(row, 14 * 86400000), "休眠");
   assert.equal(stateOf({ ...row, pinned: 1, expires: 5 }, 5), "休眠");
 });
+test("portable migration preserves deletions in either import order and across restarts", (t) => {
+  const dir = setup(t),
+    current = path.join(dir, "memory.sqlite"),
+    backup = path.join(dir, "before.sqlite");
+  const source = new MemoryStore(dir);
+  source.save({ ...base, allowed: true }, "聊天确认");
+  const id = source.list()[0].id;
+  source.save({ ...base, content: "保留这条" }, "手动新增");
+  source.db.close();
+  fs.copyFileSync(current, backup);
+  const edited = new MemoryStore(dir);
+  edited.remove(id);
+  edited.db.close();
+  for (const [index, order] of [
+    [current, backup],
+    [backup, current],
+  ].entries()) {
+    const target = path.join(dir, "target" + index);
+    for (const file of [...order, backup]) {
+      const store = new MemoryStore(target);
+      try {
+        store.importFile(file);
+      } finally {
+        store.db.close();
+      }
+    }
+    const reopened = new MemoryStore(target);
+    try {
+      assert.deepEqual(
+        reopened.list().map((r) => r.content),
+        ["保留这条"],
+      );
+      assert.deepEqual(reopened.context("提醒"), []);
+    } finally {
+      reopened.db.close();
+    }
+  }
+});

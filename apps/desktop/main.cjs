@@ -853,8 +853,11 @@ async function start() {
               properties: ["openFile"],
               filters: [{ name: "SQLite 记忆库", extensions: ["sqlite"] }],
             });
-            if (!selection.canceled)
-              memoryStore().importFile(selection.filePaths[0]);
+            if (
+              !selection.canceled &&
+              memoryStore().importFile(selection.filePaths[0]) > 0
+            )
+              chat.invalidateHistory();
             break;
           }
           case "memory-delete":

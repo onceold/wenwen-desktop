@@ -102,7 +102,7 @@ if (list) {
   document.getElementById("memory-import").onclick = async () => {
     if (
       !confirm(
-        "导入选定旧库中的记忆？导入项仅保存在本机，请在列表核对内容后按需开启模型使用。",
+        "导入选定旧库中的记忆和删除记录？旧库中已删除的条目也将从当前库移除。导入项仅保存在本机，请在列表核对内容后按需开启模型使用。",
       )
     )
       return;
