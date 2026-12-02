@@ -39,7 +39,12 @@ const root = app.isPackaged
 const smoke = process.argv.includes("--smoke");
 if (smoke) app.commandLine.appendSwitch("use-fake-device-for-media-stream");
 const backgroundStart = process.argv.includes("--background");
-const data = path.join(root, smoke ? "artifacts/smoke-runtime" : "runtime");
+const chatSmoke = smoke && process.argv.includes("--chat-smoke");
+const artifacts = path.join(root, "artifacts");
+if (chatSmoke) fs.mkdirSync(artifacts, { recursive: true });
+const data = chatSmoke
+  ? fs.mkdtempSync(path.join(artifacts, "chat-run-"))
+  : path.join(root, smoke ? "artifacts/smoke-runtime" : "runtime");
 for (const dir of [
   data,
   path.join(data, "session"),
@@ -153,6 +158,8 @@ function snapshot(recipient) {
           messages: recipient && recipient === chatWindow ? chat.messages : [],
           busy: !!chat.controller && !chat.isInvitation,
           error: chat.error,
+          followupDay: store.state.followupDay,
+          late: now.getHours() >= 22 || now.getHours() < 7,
           config: modelSettings.public(),
         }
       : null,
@@ -241,7 +248,7 @@ function openChat() {
     chatWindow = null;
   });
 }
-function submit(id, c) {
+function submit(id, c, followup = false, now = new Date()) {
   if (!host.list().some((m) => m.id === id && m.status === "running"))
     return { allowed: false, reason: "模块未运行" };
   if (!c || typeof c !== "object" || Array.isArray(c))
@@ -259,7 +266,7 @@ function submit(id, c) {
         .some((m) => m.id === "pet-presence" && m.status === "running"))
   )
     return { allowed: false, reason: "桌宠未展示" };
-  const result = checkAction(store.state, c);
+  const result = checkAction(store.state, c, now);
   store.audit("action.checked", {
     module: id,
     action: c.action,
@@ -267,17 +274,8 @@ function submit(id, c) {
     reason: result.reason,
   });
   if (result.allowed && !["nothing", "idle_animation"].includes(c.action)) {
-    const now = new Date();
-    store.state.usage = {
-      day: dayOf(now),
-      count:
-        (store.state.usage.day === dayOf(now) ? store.state.usage.count : 0) +
-        1,
-      lastAt: now.getTime(),
-      ignored:
-        store.state.usage.day === dayOf(now) ? store.state.usage.ignored : 0,
-    };
-    store.save();
+    if (!store.recordInterruption(now, followup))
+      return { allowed: false, reason: "回访约定已失效" };
     petState.say(c.text || "要不要站起来活动一下？");
     publish();
   }
@@ -713,8 +711,9 @@ async function start() {
     powerMonitor.off("suspend", pausePresence);
     powerMonitor.off("resume", pausePresence);
   });
-  const canInvite = () =>
+  const canInvite = (now = new Date()) =>
     !quitting &&
+    !chatWindow?.isVisible() &&
     !playful.round &&
     !dragging &&
     air.phase === "ground" &&
@@ -722,29 +721,46 @@ async function start() {
     !!pet?.isVisible() &&
     petState.active &&
     host.list().some((m) => m.id === "autonomy" && m.status === "running") &&
-    checkAction(store.state, { action: "ask_to_listen", confidence: 1 })
+    checkAction(store.state, { action: "ask_to_listen", confidence: 1 }, now)
       .allowed;
-  chatTick = setInterval(() => {
+  function runChatTick(now = new Date(), idleMonitor = powerMonitor) {
+    store.expireFollowup(now);
     if (
-      smoke ||
-      !modelSettings.public().ready ||
       chat.controller ||
-      Date.now() - lastInviteAttempt < 120000 ||
-      Date.now() - lastConversationAt < 120000 ||
-      !canInvite()
+      now.getTime() - lastConversationAt < 120000 ||
+      !canInvite(now)
     )
       return;
     let idleSeconds;
     try {
-      if (!["active", "idle"].includes(powerMonitor.getSystemIdleState(180)))
+      if (!["active", "idle"].includes(idleMonitor.getSystemIdleState(180)))
         return;
-      idleSeconds = powerMonitor.getSystemIdleTime();
+      idleSeconds = idleMonitor.getSystemIdleTime();
     } catch {
       return;
     }
     if (!Number.isFinite(idleSeconds) || idleSeconds < 0 || idleSeconds > 900)
       return;
-    lastInviteAttempt = Date.now();
+    if (store.state.followupDay === dayOf(now)) {
+      const result = submit(
+        "autonomy",
+        {
+          action: "ask_to_listen",
+          confidence: 1,
+          text: "昨天约好来问候你。今天过得怎么样？有空再聊。",
+        },
+        true,
+        now,
+      );
+      if (result.allowed) chatInviteUntil = Date.now() + 8000;
+      return;
+    }
+    if (
+      !modelSettings.public().ready ||
+      now.getTime() - lastInviteAttempt < 120000
+    )
+      return;
+    lastInviteAttempt = now.getTime();
     void chat
       .invite(
         {
@@ -798,11 +814,24 @@ async function start() {
         },
       )
       .catch(() => {});
+  }
+  chatTick = setInterval(() => {
+    if (smoke) return;
+    try {
+      runChatTick();
+    } catch (error) {
+      console.error("主动调度未完成", error.code || error.name);
+    }
   }, 30000);
   powerMonitor.on("suspend", () => chat.cancel());
   powerMonitor.on("lock-screen", () => chat.cancel());
   ipcMain.handle("treehole:command", (event, command, payload) => {
     const run = async () => {
+      if (quitting)
+        return {
+          ok: false,
+          error: { code: "APP_CLOSING", message: "问问正在退出" },
+        };
       const sender = [main, pet, chatWindow].find(
         (w) => w && !w.isDestroyed() && w.webContents === event.sender,
       );
@@ -873,6 +902,21 @@ async function start() {
           case "chat-send":
             if (sender !== chatWindow) throw Error("请在聊天窗口发送消息");
             sendConversation(payload);
+            break;
+          case "chat-finish":
+            if (
+              sender !== chatWindow ||
+              !["finish", "followup"].includes(payload)
+            )
+              throw Error("请从聊天窗口结束本次对话");
+            if (payload === "followup") store.scheduleFollowup();
+            lastConversationAt = Date.now();
+            chat.clear();
+            chatWindow.hide();
+            break;
+          case "followup-cancel":
+            if (sender !== chatWindow) throw Error("请从聊天窗口撤销回访");
+            store.cancelFollowup();
             break;
           case "chat-stop":
             if (sender !== chatWindow) throw Error("请在聊天窗口停止");
@@ -1117,7 +1161,8 @@ async function start() {
     background.showMain();
   });
   if (smoke) {
-    await require("../../tests/electron-smoke.cjs")({
+    const suite = chatSmoke ? "chat-smoke" : "electron-smoke";
+    await require("../../tests/" + suite + ".cjs")({
       app,
       main,
       pet,
@@ -1125,6 +1170,7 @@ async function start() {
       background,
       host,
       backgroundStart,
+      runChatTick,
     });
   }
 }

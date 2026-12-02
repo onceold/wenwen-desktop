@@ -25,6 +25,15 @@ module.exports = async ({
     const {
       movePetWindow,
     } = require("../packages/core-services/pet-travel.cjs");
+    if (backgroundStart) {
+      assert.equal(main.isVisible(), false);
+      assert.equal(pet.isVisible(), false);
+      background.menu.getMenuItemById("show-pet").click();
+      assert.equal(pet.isVisible(), true);
+    }
+    await pet.webContents.executeJavaScript(
+      "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
+    );
     const originalBounds = pet.getBounds();
     for (let i = 0; i < 1000; i++) {
       movePetWindow(pet, originalBounds.x + (i % 2), originalBounds.y);
@@ -352,7 +361,15 @@ module.exports = async ({
     const dragY = pet.getPosition()[1] - 80;
     pet.setPosition(pet.getPosition()[0], dragY);
     assert.equal((await petCommand("pet-drag", false)).ok, true);
-    await new Promise((r) => setTimeout(r, 900));
+    const landingDeadline = Date.now() + 3500;
+    let phase;
+    do {
+      phase = (await run("window.treehole.command('snapshot')")).data.petAir
+        .phase;
+      if (phase === "ground") break;
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    } while (Date.now() < landingDeadline);
+    assert.equal(phase, "ground", "先验证下落和着地动作已结束");
     const groundArea = require("electron").screen.getDisplayMatching(
       pet.getBounds(),
     ).workArea;
@@ -384,8 +401,11 @@ module.exports = async ({
         savedBounds.y,
       );
       await run(`window.treehole.command('pet-mode','run')`);
-      await new Promise((r) => setTimeout(r, 150));
-      assert.equal(pet.getPosition()[1], area.y + area.height - 233);
+      const runY = area.y + area.height - 233;
+      const runDeadline = Date.now() + 2000;
+      while (pet.getPosition()[1] !== runY && Date.now() < runDeadline)
+        await new Promise((resolve) => setTimeout(resolve, 30));
+      assert.equal(pet.getPosition()[1], runY);
       const startX = pet.getPosition()[0];
       await new Promise((r) => setTimeout(r, 200));
       assert.ok(

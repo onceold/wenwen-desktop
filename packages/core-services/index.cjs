@@ -55,6 +55,7 @@ class Store {
       settings: { ...defaults },
       usage: { day: "", count: 0, lastAt: 0, ignored: 0 },
       disabledModules: [],
+      followupDay: "",
     };
     if (fs.existsSync(this.file)) {
       const s = JSON.parse(fs.readFileSync(this.file, "utf8"));
@@ -70,7 +71,17 @@ class Store {
         !s.disabledModules.every((x) => typeof x === "string")
       )
         throw Error("数据损坏");
-      this.state = { ...s, settings: { ...defaults, ...s.settings } };
+      if (
+        s.followupDay !== undefined &&
+        (typeof s.followupDay !== "string" ||
+          !/^(?:\d{4}-\d{2}-\d{2})?$/.test(s.followupDay))
+      )
+        throw Error("回访日期损坏");
+      this.state = {
+        ...this.state,
+        ...s,
+        settings: { ...defaults, ...s.settings },
+      };
     }
   }
   save() {
@@ -78,17 +89,56 @@ class Store {
     fs.writeFileSync(tmp, JSON.stringify(this.state, null, 2));
     fs.renameSync(tmp, this.file);
   }
-  updateSettings(p) {
-    validateSettings(p);
-    const old = this.state.settings;
-    this.state.settings = { ...old, ...p };
+  persist(changes) {
+    const old = this.state;
+    this.state = { ...old, ...changes };
     try {
       this.save();
     } catch (e) {
-      this.state.settings = old;
+      this.state = old;
       throw e;
     }
-    return this.state.settings;
+  }
+  updateSettings(p) {
+    validateSettings(p);
+    const settings = { ...this.state.settings, ...p };
+    const cancel =
+      !settings.proactiveEnabled ||
+      settings.silentDay === this.state.followupDay;
+    this.persist({ settings, ...(cancel ? { followupDay: "" } : {}) });
+    return settings;
+  }
+  scheduleFollowup(now = new Date()) {
+    if (!this.state.settings.proactiveEnabled)
+      throw Error("请先在工作台开启主动开口");
+    const next = new Date(now);
+    next.setDate(next.getDate() + 1);
+    const day = dayOf(next);
+    if (this.state.settings.silentDay === day)
+      throw Error("约定日期已设为静默");
+    if (this.state.followupDay !== day) this.persist({ followupDay: day });
+  }
+  cancelFollowup() {
+    if (this.state.followupDay) this.persist({ followupDay: "" });
+  }
+  expireFollowup(now) {
+    if (this.state.followupDay && this.state.followupDay < dayOf(now))
+      this.cancelFollowup();
+  }
+  recordInterruption(now, followup = false) {
+    const day = dayOf(now);
+    if (followup && this.state.followupDay !== day) return false;
+    const previous = this.state.usage;
+    this.persist({
+      usage: {
+        day,
+        count: (previous.day === day ? previous.count : 0) + 1,
+        lastAt: now.getTime(),
+        ignored: previous.day === day ? previous.ignored : 0,
+      },
+      ...(followup ? { followupDay: "" } : {}),
+    });
+    return true;
   }
   audit(event, details = {}) {
     const f = path.join(this.dir, "audit.jsonl");
