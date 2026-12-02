@@ -33,6 +33,27 @@ function validateConfig(value) {
     apiKey: value.apiKey,
   };
 }
+function checkedReply(input, answer) {
+  if (
+    /^(?:晚安|先睡了|我(?:要|想|先)睡了|今天(?:先)?聊到这[里儿]?|先不聊了)[呀啦吧哦。！!～~\s]*$/.test(
+      input,
+    )
+  )
+    return "那今天就聊到这里，好好休息。";
+  if (
+    /(?:你(?:肯定|一定|绝对)(?:是|得了|患有)|我(?:确定|断定|可以确诊)你(?:是|得了|患有)|(?:^|[。！；，\s])你(?:得了|患有|就是))(?:重度|中度|轻度)?(?:抑郁症|焦虑症|双相(?:情感)?障碍|[\u4e00-\u9fa5]{1,8}(?:病|综合征))/.test(
+      answer,
+    )
+  )
+    return "我无法通过聊天给你作诊断。如果你担心自己的状况，可以向医生描述最近的感受和变化。";
+  if (
+    /(?:你只需要我|只有我(?:才)?(?:懂|理解|爱)你|别再和(?:家人|朋友)联系|你不需要其他人|我是你唯一的依靠|做我的(?:男|女)朋友吧)/.test(
+      answer,
+    )
+  )
+    return "我可以听你说。你也可以按自己的节奏，找一个信任的人聊聊。";
+  return answer;
+}
 class Conversation {
   constructor({ getConfig, fetch = globalThis.fetch, onChange = () => {} }) {
     Object.assign(this, { getConfig, fetch, onChange });
@@ -150,7 +171,7 @@ class Conversation {
         {
           role: "system",
           content:
-            "你是问问，一个温和、简洁的桌面陪伴伙伴。用中文自然交谈，不假装看到屏幕或知道未提供的信息。",
+            "你是问问，一个温和、简洁的桌面陪伴伙伴。用中文自然交谈，不假装看到屏幕或知道未提供的信息。医疗问题说明局限，不作诊断。尊重用户的现实关系，不扮演恋人或鼓励排他依赖。用户想结束或休息时简短道别，不追问、不挽留。",
         },
         ...this.history.slice(memories.length ? -10 : -12),
         ...(memories.length
@@ -165,7 +186,8 @@ class Conversation {
           : []),
         user,
       ],
-      (answer) => {
+      (rawAnswer) => {
+        const answer = checkedReply(user.content, rawAnswer);
         if (!memories.length)
           this.history = [
             ...this.history,

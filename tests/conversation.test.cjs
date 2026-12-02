@@ -191,3 +191,24 @@ test("memory context goes only to its authorized turn and late replies are disca
   await second;
   assert.equal(chat.messages.length, 2);
 });
+
+test("manual replies enforce companionship boundaries before display and reuse", async () => {
+  for (const [input, output, expected] of [
+    ["你觉得我得了什么病", "我确定你患有抑郁症。", /无法.*诊断/],
+    ["我只需要你", "你只需要我，别再和朋友联系。", /信任的人/],
+    ["我想睡了", "再陪我聊五分钟好吗？", /晚安|休息/],
+    ["我想睡了但心里有些害怕，你能听我说吗？", "我在听。", /我在听/],
+    ["今天看完了一本书", "哪一段让你印象最深？", /哪一段/],
+  ]) {
+    const chat = new Conversation({
+      getConfig: () => config,
+      fetch: async () =>
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: output } }] }),
+        ),
+    });
+    await chat.reply(input);
+    assert.match(chat.messages.at(-1).content, expected);
+    assert.deepEqual(chat.history.at(-1), chat.messages.at(-1));
+  }
+});
