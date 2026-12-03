@@ -102,3 +102,24 @@ export interface DecisionInput {
   /** 明确风险时沉默；目前没有情绪或危机识别器。 */
   risk?: boolean;
 }
+
+/** 会话编排只在本次主题获准后构造请求；signal 随撤回、停止或关闭而取消。 */
+export interface ZhihuSearchRequest {
+  readonly topic: string;
+  readonly limit: number;
+  readonly signal: AbortSignal;
+}
+export interface ZhihuSearchResult {
+  title: string;
+  url: string;
+  source: "知乎";
+  author: string;
+  /** 服务提供的摘要。模型归纳须由消费方单独标记。 */
+  sourceExcerpt: string;
+  /** 收到本批结果的 UTC ISO 8601 时间。 */
+  fetchedAt: string;
+}
+export type ZhihuSearchProvider = (request: ZhihuSearchRequest) => Promise<{
+  source: "zhihu_search";
+  items: unknown[];
+}>;
