@@ -189,6 +189,16 @@
             设置、规则状态和不含对话正文的审计日志保存在本地；模型对话会发送至你配置的服务。
           </p>
         </article>
+        <details class="panel" id="zhihu-check">
+          <summary>知乎检索 · 测试连接</summary>
+          <p>
+            仅向知乎发送示例主题「阳台薄荷怎么养」，最多返回三条来源。点击结果标题可打开原文。
+          </p>
+          <button id="zhihu-start" type="button">同意检索此主题</button>
+          <button id="zhihu-stop" type="button" hidden>取消检索</button>
+          <p role="status" aria-live="polite"></p>
+          <ul></ul>
+        </details>
       </section>
       <section class="panel" aria-label="模型设置">
         <h2>模型连接</h2>
@@ -268,6 +278,7 @@
         ><button type="submit">保存记忆</button>
       </form>
     </dialog>
+    <script src="zhihu-check.js"></script>
     <script src="memory-ui.js"></script>
     <script src="renderer.js"></script>
   </body>

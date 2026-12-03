@@ -658,6 +658,7 @@ module.exports = async ({
     main.restore();
     main.show();
     main.focus();
+    await require("./zhihu-smoke.cjs")(main);
     await new Promise((resolve) => setTimeout(resolve, 1000));
     fs.writeFileSync(
       path.join(out, "settings.png"),
