@@ -1,13 +1,6 @@
-const { shell, session } = require("electron");
-const {
-  createZhihuSearch,
-} = require("../../packages/core-services/zhihu-search.cjs");
+const { shell } = require("electron");
 
-function createZhihuCheck(main) {
-  const search = createZhihuSearch({
-    fetch: (url, options) =>
-      session.fromPartition("wenwen-zhihu").fetch(url.href, options),
-  });
+function createZhihuCheck(main, search) {
   let pending;
   let results = [];
   function stop() {

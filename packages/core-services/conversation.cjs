@@ -1,3 +1,4 @@
+const { crisis, crisisNotice } = require("./zhihu-intent.cjs");
 function validateConfig(value) {
   if (
     !value ||
@@ -55,8 +56,13 @@ function checkedReply(input, answer) {
   return answer;
 }
 class Conversation {
-  constructor({ getConfig, fetch = globalThis.fetch, onChange = () => {} }) {
-    Object.assign(this, { getConfig, fetch, onChange });
+  constructor({
+    getConfig,
+    fetch = globalThis.fetch,
+    searchZhihu,
+    onChange = () => {},
+  }) {
+    Object.assign(this, { getConfig, fetch, searchZhihu, onChange });
     this.messages = [];
     this.history = [];
     this.error = "";
@@ -64,6 +70,7 @@ class Conversation {
   }
   cancel() {
     this.controller?.abort();
+    this.searching = false;
     this.controller = null;
     this.isInvitation = false;
     this.onChange();
@@ -156,6 +163,61 @@ class Conversation {
         this.isInvitation = false;
       }
       this.onChange();
+    }
+  }
+  hasSource(url) {
+    return (
+      typeof url === "string" &&
+      this.messages.some((m) => m.sources?.some((s) => s.url === url))
+    );
+  }
+  async replyZhihu(text, intent) {
+    if (this.controller) throw Error("正在回复，请稍候或停止");
+    const recentRisk = this.messages
+      .slice(-6)
+      .some((m) => m.role === "user" && crisis.test(m.content));
+    this.messages.push({ role: "user", content: text });
+    this.messages = this.messages.slice(-40);
+    this.error = "";
+    const respond = (content, sources) => {
+      this.messages.push({
+        role: "assistant",
+        content,
+        ...(sources?.length ? { sources } : {}),
+      });
+      this.messages = this.messages.slice(-40);
+    };
+    if (recentRisk || intent.notice) {
+      respond(recentRisk ? crisisNotice : intent.notice);
+      this.onChange();
+      return;
+    }
+    const controller = new AbortController();
+    this.controller = controller;
+    this.searching = true;
+    this.onChange();
+    try {
+      const rows = await this.searchZhihu({
+        topic: intent.topic,
+        limit: 3,
+        signal: controller.signal,
+      });
+      if (controller.signal.aborted) return;
+      respond(
+        rows.length
+          ? "关于「" + intent.topic + "」，我找到了这些知乎回答或文章："
+          : "知乎没有返回适合展示的来源。可以换个关键词再问。",
+        rows,
+      );
+    } catch (e) {
+      if (!controller.signal.aborted)
+        respond(e.code ? e.message : "知乎连接暂时不可用，稍后可以再试。");
+    } finally {
+      if (this.controller === controller) {
+        this.controller = null;
+        this.searching = false;
+        this.onChange();
+      }
     }
   }
   invalidateHistory() {

@@ -187,6 +187,20 @@ module.exports = async ({
       ).ok,
       true,
     );
+    chatWindow.hide();
+    const hiddenSearch = await chatWindow.webContents.executeJavaScript(
+      'window.treehole.command("chat-send","知乎搜盆栽")',
+    );
+    assert.equal(hiddenSearch.ok, false);
+    const reopened = await pet.webContents.executeJavaScript(
+      'window.treehole.command("chat-open")',
+    );
+    assert.ok(reopened.ok && chatWindow.isVisible(), "从桌宠重新打开聊天");
+    await require("./chat-zhihu-smoke.cjs")(
+      chatWindow,
+      main,
+      process.argv.includes("--live-zhihu"),
+    );
     chatWindow.close();
     if (backgroundStart) pet.hide();
     else pet.showInactive();

@@ -1,5 +1,6 @@
 const {
   app,
+  shell,
   safeStorage,
   BrowserWindow,
   ipcMain,
@@ -156,6 +157,7 @@ function snapshot(recipient) {
     chat: chat
       ? {
           messages: recipient && recipient === chatWindow ? chat.messages : [],
+          searching: !!chat.searching,
           busy: !!chat.controller && !chat.isInvitation,
           error: chat.error,
           followupDay: store.state.followupDay,
@@ -244,7 +246,13 @@ function openChat() {
     chatWindow.show();
     chatWindow.focus();
   });
+  const stopSearch = () => {
+    if (chat.searching) chat.cancel();
+  };
+  chatWindow.on("hide", stopSearch);
+  chatWindow.on("minimize", stopSearch);
   chatWindow.on("closed", () => {
+    stopSearch();
     chatWindow = null;
   });
 }
@@ -281,16 +289,25 @@ function submit(id, c, followup = false, now = new Date()) {
   }
   return result;
 }
+const {
+  zhihuIntent,
+} = require("../../packages/core-services/zhihu-intent.cjs");
 function sendConversation(payload) {
   if (chat.isInvitation) chat.cancel();
   if (chat.controller) throw Error("正在回复，请稍候或停止");
   if (typeof payload !== "string" || !payload.trim() || payload.length > 2000)
     throw Error("请输入 1–2000 字");
-  if (!modelSettings.public().ready) throw Error("此版本尚未连接问问内置服务");
+  const intent = zhihuIntent(payload);
+  if (!intent && !modelSettings.public().ready)
+    throw Error("此版本尚未连接问问内置服务");
   interruptPlay();
   lastConversationAt = Date.now();
   store.state.usage.ignored = 0;
   store.save();
+  if (intent) {
+    void chat.replyZhihu(payload, intent);
+    return;
+  }
   let memories = [];
   try {
     memories = memoryStore().context(payload);
@@ -309,9 +326,15 @@ async function start() {
       data,
       safeStorage,
     );
+  const searchZhihu =
+    require("../../packages/core-services/zhihu-search.cjs").createZhihuSearch({
+      fetch: (url, options) =>
+        session.fromPartition("wenwen-zhihu").fetch(url.href, options),
+    });
   chat =
     new (require("../../packages/core-services/conversation.cjs").Conversation)(
       {
+        searchZhihu,
         getConfig: () => modelSettings.get(),
         fetch: (url, options) => session.defaultSession.fetch(url, options),
         onChange: () => {
@@ -374,7 +397,10 @@ async function start() {
     backgroundColor: "#f5f8fe",
     title: "问问 · 陪伴工作台",
   });
-  const zhihuCheck = require("./zhihu-check.cjs").createZhihuCheck(main);
+  const zhihuCheck = require("./zhihu-check.cjs").createZhihuCheck(
+    main,
+    searchZhihu,
+  );
   const areas = () =>
     [
       screen.getPrimaryDisplay(),
@@ -907,8 +933,22 @@ async function start() {
             modelSettings.save(payload);
             chat.clear();
             break;
+          case "chat-zhihu-open":
+            if (
+              sender !== chatWindow ||
+              !sender.isVisible() ||
+              !chat.hasSource(payload)
+            )
+              throw Error("该知乎来源已失效");
+            await shell.openExternal(payload);
+            break;
           case "chat-send":
-            if (sender !== chatWindow) throw Error("请在聊天窗口发送消息");
+            if (
+              sender !== chatWindow ||
+              !sender.isVisible() ||
+              sender.isMinimized()
+            )
+              throw Error("请在聊天窗口发送消息");
             sendConversation(payload);
             break;
           case "chat-finish":

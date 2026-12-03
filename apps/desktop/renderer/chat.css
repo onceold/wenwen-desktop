@@ -66,6 +66,25 @@ textarea:focus-visible {
   line-height: 1.6;
   font-size: 14px;
 }
+.zhihu-source {
+  display: grid;
+  gap: 3px;
+  margin-top: 10px;
+  border-top: 1px solid #dcebf6;
+  padding-top: 8px;
+}
+.zhihu-source button {
+  background: transparent;
+  border: 0;
+  padding: 2px 0;
+  color: #245d82;
+  text-decoration: underline;
+  text-align: left;
+  line-height: 1.45;
+}
+.zhihu-source small {
+  color: #526879;
+}
 #messages p.user {
   align-self: flex-end;
   background: #dcebf6;

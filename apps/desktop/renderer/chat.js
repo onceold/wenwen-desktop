@@ -9,7 +9,9 @@ function render(s) {
   $("#send").disabled = busy;
   $("#stop").disabled = !busy;
   $("#status").textContent = busy
-    ? "问问正在想…"
+    ? c.searching
+      ? "正在查知乎…"
+      : "问问正在想…"
     : c.error ||
       (c.config.builtIn
         ? c.config.ready
@@ -55,6 +57,25 @@ function render(s) {
             reason: "用户在聊天中确认",
           });
         p.append(" ", button);
+      }
+      if (m.sources) {
+        for (const source of m.sources) {
+          const card = document.createElement("span");
+          card.className = "zhihu-source";
+          const link = document.createElement("button");
+          link.type = "button";
+          link.textContent = source.title.replace(/<\/?em>/gi, "");
+          link.title = "打开知乎原文";
+          link.onclick = () => command("chat-zhihu-open", source.url);
+          const byline = document.createElement("small");
+          byline.textContent = "知乎 · " + source.author + " · 来源摘要";
+          const excerpt = document.createElement("span");
+          const plain = source.sourceExcerpt.replace(/<\/?em>/gi, "");
+          excerpt.textContent =
+            plain.length > 240 ? plain.slice(0, 240) + "…" : plain;
+          card.append(link, byline, excerpt);
+          p.append(card);
+        }
       }
       return p;
     }),
