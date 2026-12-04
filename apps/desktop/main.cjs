@@ -41,11 +41,16 @@ const smoke = process.argv.includes("--smoke");
 if (smoke) app.commandLine.appendSwitch("use-fake-device-for-media-stream");
 const backgroundStart = process.argv.includes("--background");
 const chatSmoke = smoke && process.argv.includes("--chat-smoke");
-const artifacts = path.join(root, "artifacts");
+const artifacts =
+  smoke && process.env.WENWEN_SMOKE_OUTPUT
+    ? path.resolve(process.env.WENWEN_SMOKE_OUTPUT)
+    : path.join(root, "artifacts");
 if (chatSmoke) fs.mkdirSync(artifacts, { recursive: true });
 const data = chatSmoke
   ? fs.mkdtempSync(path.join(artifacts, "chat-run-"))
-  : path.join(root, smoke ? "artifacts/smoke-runtime" : "runtime");
+  : smoke
+    ? path.join(artifacts, "smoke-runtime")
+    : path.join(root, "runtime");
 for (const dir of [
   data,
   path.join(data, "session"),
@@ -1217,7 +1222,7 @@ async function start() {
       app,
       main,
       pet,
-      root,
+      artifacts,
       background,
       host,
       backgroundStart,

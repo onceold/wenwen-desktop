@@ -1,15 +1,10 @@
-# 小树洞 0.3.0 · EXE 与后台运行
+# 问问 v0.28.0 · Windows x64 桌面陪伴
 
-Git 发布标签：`v0.3.0`。协作、版本标记及历史恢复见 [Git 与版本管理](docs/Git与版本管理.md)。
+完整解压 Windows 便携包，双击 `LittleTreehole.exe` 启动。可直接打开同目录的「动作试映.html」预览 21 种姿态。首次使用、配置和升级步骤见[便携版使用说明](docs/便携版使用说明.txt)。
 
-每次修改后的必做流程见 [项目操作手册](docs/操作手册.md)，执行规则同时记录于根目录 AGENTS.md。
+桌宠支持动作切换、自由行动、拎起和落地、与桌面图标互动及减动模式。耳旁菜单可打开文字聊天与按住说话。普通话在本机转写，松开后向已配置的模型发送文本。工作台管理模块、主动邀请、静默、记忆和模型配置。聊天支持自愿预约次日问候，以及在明确要求时查询知乎并显示带署名的来源。
 
-Windows x64 Electron 桌面程序。解压 Windows 程序包，双击 `LittleTreehole.exe` 启动，无需 Node 或命令行。
-独立运行版：`dist/LittleTreehole-win32-x64/LittleTreehole.exe`。保留同目录全部文件，不能只复制 exe。关闭工作台后主体继续运行，桌宠保持当前显隐状态；“转入后台”隐藏所有窗口。右下角托盘（可能在折叠菜单中）可打开工作台、显示/隐藏桌宠或退出小树洞。重复启动会恢复现有工作台，不会启动第二份主体。
-
-已实现：管理窗口、透明置顶桌宠、手动问候、基础呼吸动画、设置保存、规则检查、模块注册与启停、日志和示例模块。
-
-未实现：自动调度、模型、录音、记忆、对话、知乎、正式安装程序与签名。开启主动开口目前不会自动邀请；手动问候不消耗预算。
+本版本包含 Electron 桌面端、主体模块、Node 网关及 Cloudflare Worker 的开发源码。Windows 程序使用内置在线服务或个人模型。网关配置见[内置服务](docs/问问内置服务.md)，语音模型来源与校验见[中文语音转写](docs/中文语音转写.md)。本地 Worker 使用自己的锁文件，在 services/wenwen-worker 下安装依赖后可执行 `node --test gateway.test.mjs` 和 `npm exec -- tsc --noEmit`。
 
 ## 开发命令
 
@@ -26,6 +21,7 @@ node node_modules/electron/install.js
 npm.cmd test
 npm.cmd run smoke
 npm.cmd start
+# 准备上述离线语音模型；打包时设置 WENWEN_SERVICE_URL 为自己的服务地址。
 npm.cmd run package
 ```
 
@@ -33,7 +29,7 @@ npm.cmd run package
 
 源码运行数据在 runtime，打包运行数据在 exe 旁的 runtime。缓存在 .cache，测试报告和截图在 artifacts。当前为便携目录模式，必须有目录写入权限。
 
-协作请阅读 docs 下的接口、交付模板与下一步开发步骤。源码交付包不包含依赖、缓存、运行数据；普通用户使用 Windows 雏形包，无需 Node。
+协作请阅读 docs 下的接口、交付模板与下一步开发步骤。源码交付包不包含依赖、缓存、运行数据；普通用户使用 Windows 便携包，无需 Node。
 
 模块接入基线现为 0.2.0（API 1），参见 [模块接入指南](docs/模块接入指南.md)。
 

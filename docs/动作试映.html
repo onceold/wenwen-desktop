@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="zh-CN" class="pet-document">
+  <head>
+    <base
+      href="./resources/app/apps/desktop/renderer/"
+    />
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self';script-src 'self';style-src 'self';connect-src 'none'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>问问 · 动作试映</title>
+    <link rel="stylesheet" href="motion-audition.css" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="motion-bridge.css" />
+  </head>
+  <body class="pet-body audition">
+    <svg width="0" height="0" aria-hidden="true" class="sprite-filters">
+      <defs>
+        <filter id="sprite-alpha" color-interpolation-filters="sRGB">
+          <feComponentTransfer>
+            <feFuncA type="linear" slope="1.333333" intercept="-0.333333" />
+          </feComponentTransfer>
+        </filter>
+      </defs>
+    </svg>
+    <main>
+      <header>
+        <h1>问问 · 动作试映</h1>
+        <p>
+          任选两个动作依次点选，观察问问怎样从前一个姿势接到下一个。也可以直接拎起它的耳朵或尾巴。
+        </p>
+      </header>
+      <div class="audition-grid">
+        <section class="audition-view" aria-label="动作预览">
+          <div class="pet-stage">
+            <span class="sample-icon" aria-hidden="true"></span>
+            <div class="pet-bubble" id="bubble" role="status" hidden>
+              我在这里，安静陪着你。
+            </div>
+            <div id="guess-choices" hidden role="group" aria-label="猜方向">
+              <button data-choice="-1">左边</button
+              ><button data-choice="1">右边</button>
+            </div>
+            <div class="wenwen" title="问问 · 拖动调整位置">
+              <div class="wenwen-pose">
+                <img
+                  class="wenwen-awake"
+                  src="wenwen.png"
+                  alt="蓝白小狐问问"
+                  draggable="false"
+                />
+                <img
+                  class="wenwen-rest"
+                  src="wenwen-rest.png"
+                  alt=""
+                  aria-hidden="true"
+                  draggable="false"
+                />
+                <div class="wenwen-animal" aria-hidden="true"></div>
+                <div class="wenwen-held" aria-hidden="true"></div>
+                <div class="wenwen-interaction" aria-hidden="true"></div>
+                <div class="desktop-icon-target" aria-hidden="true">
+                  <span>▣</span>
+                </div>
+              </div>
+              <span
+                class="grip-tail"
+                data-grip="tail"
+                title="抓住尾巴拖动 · 倒吊"
+              ></span>
+              <span
+                class="grip-ear"
+                data-grip="ear"
+                title="抓住耳朵拖动 · 拎起"
+              ></span>
+            </div>
+            <button
+              id="tools-toggle"
+              class="pet-tools-toggle"
+              aria-label="展开问问菜单"
+              aria-expanded="false"
+              aria-controls="pet-tools"
+              title="问问菜单"
+            >
+              ···
+            </button>
+            <div class="pet-tools" id="pet-tools" hidden>
+              <button id="chat-open" title="和问问聊聊">聊天</button>
+              <button
+                id="voice-hold"
+                title="按住录音，松开将转写文字发送给问问；移出按钮松开可取消"
+              >
+                按住说话
+              </button>
+              <button
+                id="actions-toggle"
+                aria-expanded="false"
+                aria-controls="actions-panel"
+              >
+                动作
+              </button>
+              <label class="pet-mode" title="切换动作">
+                <select id="pet-mode" aria-label="桌宠动作">
+                  <option value="auto">自由行动</option>
+                  <option value="idle">安静待机</option>
+                  <option value="blink">眨眼</option>
+                  <option value="gaze">张望</option>
+                  <option value="sway">摇摆</option>
+                  <option value="stretch">伸展</option>
+                  <option value="hop">小跳</option>
+                  <option value="run">跑动</option>
+                  <option value="crawl">爬行</option>
+                  <option value="scratch">挠头</option>
+                  <option value="hug-icon">抱住图标</option>
+                  <option value="nibble-icon">啃咬图标</option>
+                  <option value="rest">休息</option>
+                </select>
+              </label>
+              <label class="pet-motion" title="减少动态效果"
+                ><input type="checkbox" id="motion" /> 减动</label
+              >
+              <button class="pet-open" id="open" title="打开陪伴工作台">
+                工作台
+              </button>
+            </div>
+            <div
+              id="actions-panel"
+              class="pet-actions-panel"
+              aria-label="手动动作"
+              hidden
+            >
+              <div
+                id="action-buttons"
+                role="group"
+                aria-label="选择问问动作"
+              ></div>
+              <p id="action-status" role="status">
+                点击动作立即触发，选择自由行动恢复自主动作。
+              </p>
+            </div>
+          </div>
+          <p role="status" id="audition-status">安静待机</p>
+        </section>
+        <section class="audition-controls" aria-label="试映控制">
+          <div id="audition-actions"></div>
+          <div class="audition-transport">
+            <button id="audition-play" aria-pressed="false">连续试播</button
+            ><button id="audition-replay" disabled>重播这次切换</button
+            ><label><input id="audition-reduce" type="checkbox" />减动</label>
+          </div>
+        </section>
+      </div>
+    </main>
+    <script src="motion-audition.js"></script>
+    <script src="expression-frames.js"></script>
+    <script src="expressive-actions.js"></script>
+    <script src="motion-warp.js"></script>
+    <script src="motion-bridge.js"></script>
+    <script src="pet.js"></script>
+  </body>
+</html>

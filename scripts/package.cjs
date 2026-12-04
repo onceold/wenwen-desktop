@@ -21,7 +21,7 @@ const fs = require("node:fs");
     prune: true,
     ignore: [
       /^\/(?:services|\.env(?:\..*)?|quota\.sqlite(?:-.*)?)(?:\/|$)/,
-      /^\/(?:\.git|\.cache|\.diagnostics|\.task-history|artifacts|runtime|dist|docs)(?:\/|$)/,
+      /^\/(?:\.git|\.cache|\.diagnostics|\.task-history|artifacts|art|runtime|dist|docs)(?:\/|$)/,
     ],
     win32metadata: {
       CompanyName: "Wenwen",
@@ -32,6 +32,12 @@ const fs = require("node:fs");
   console.log(paths.join("\n"));
   const model = require("../packages/modules/voice/model-path.cjs").modelDir();
   for (const output of paths) {
+    for (const [source, name] of [
+      ["动作试映.html", "动作试映.html"],
+      ["便携版使用说明.txt", "使用说明.txt"],
+    ]) {
+      fs.copyFileSync(path.join(root, "docs", source), path.join(output, name));
+    }
     if (process.env.WENWEN_SERVICE_URL) {
       const { baseUrl } =
         require("../packages/core-services/conversation.cjs").validateConfig({

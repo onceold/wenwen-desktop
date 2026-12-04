@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wenwen-worker",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-23",
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Gateway"] }],
+  "durable_objects": { "bindings": [{ "name": "GATEWAY", "class_name": "Gateway" }] },
+  "vars": {
+    "UPSTREAM_URL": "https://api.xiaomimimo.com/v1",
+    "UPSTREAM_MODEL": "mimo-v2.6-flash",
+    "DAILY_REQUESTS": "200",
+    "GUEST_REQUESTS": "20",
+    "DAILY_INVITES": "10"
+  },
+  "secrets": { "required": ["UPSTREAM_API_KEY"] }
+}

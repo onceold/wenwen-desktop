@@ -46,7 +46,14 @@ async function input(w, selector, text) {
   );
   await w.webContents.insertText(text);
 }
-module.exports = async ({ app, main, pet, root, runChatTick, background }) => {
+module.exports = async ({
+  app,
+  main,
+  pet,
+  artifacts,
+  runChatTick,
+  background,
+}) => {
   const requests = [];
   const late = "延迟请求";
   let release;
@@ -104,7 +111,7 @@ module.exports = async ({ app, main, pet, root, runChatTick, background }) => {
       await click(live, "#finish-only");
       await until(() => !live.isVisible(), "结束真实服务测试");
     }
-    await click(main, "details > summary");
+    await click(main, 'section[aria-label="模型设置"] summary');
     await input(
       main,
       "[name=baseUrl]",
@@ -285,7 +292,7 @@ module.exports = async ({ app, main, pet, root, runChatTick, background }) => {
   } catch (error) {
     console.error(error);
     fs.writeFileSync(
-      path.join(root, "artifacts", "chat-smoke-error.txt"),
+      path.join(artifacts, "chat-smoke-error.txt"),
       String(error.stack),
     );
     app.exit(1);

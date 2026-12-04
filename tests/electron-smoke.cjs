@@ -5,12 +5,11 @@ module.exports = async ({
   app,
   main,
   pet,
-  root,
+  artifacts: out,
   background,
   host,
   backgroundStart,
 }) => {
-  const out = path.join(root, "artifacts");
   fs.mkdirSync(out, { recursive: true });
   const errors = [];
   main.webContents.on("console-message", (event) => {
@@ -35,6 +34,33 @@ module.exports = async ({
       "new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))",
     );
     const originalBounds = pet.getBounds();
+    // Exercise the preview through the real IPC and action button in the
+    // packaged desktop, including the handoff back to the native sprite.
+    const transition = await pet.webContents.executeJavaScript(`(async () => {
+      const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+      for (let i=0; i<100 && !document.body.classList.contains("motion-enabled"); i++) await wait(30);
+      const surface = document.querySelector(".motion-surface");
+      const ready = document.body.classList.contains("motion-enabled");
+      const still = matchMedia("(prefers-reduced-motion: reduce)").matches || document.body.classList.contains("reduced-motion");
+      await window.treehole.command("pet-mode","idle");
+      await wait(600);
+      document.querySelector('[data-pet-action="crawl"]').click();
+      let observed = false;
+      for (let i=0;i<60;i++) {
+        if(document.body.dataset.mode==="crawl" && (still || !surface.hidden)) { observed=true;break; }
+        await wait(12);
+      }
+      await wait(600);
+      const settled = surface.hidden && document.body.dataset.mode==="crawl";
+      await window.treehole.command("pet-mode","auto");
+      return {ready,observed,settled};
+    })()`);
+    assert.deepEqual(transition, {
+      ready: true,
+      observed: true,
+      settled: true,
+    });
+    await require("./expression-smoke.cjs")(main, pet);
     for (let i = 0; i < 1000; i++) {
       movePetWindow(pet, originalBounds.x + (i % 2), originalBounds.y);
       const bounds = pet.getBounds();
@@ -344,6 +370,9 @@ module.exports = async ({
           (i === 0 || r.y >= toolRects[i - 1].bottom),
       ),
     );
+    const systemStill = await pet.webContents.executeJavaScript(
+      "matchMedia('(prefers-reduced-motion: reduce)').matches",
+    );
     for (const grip of ["tail", "ear"]) {
       assert.equal((await petCommand("pet-drag", grip)).ok, true);
       await new Promise((r) => setTimeout(r, 80));
@@ -355,7 +384,7 @@ module.exports = async ({
         await pet.webContents.executeJavaScript(
           `getComputedStyle(document.querySelector('.wenwen-pose')).animationName`,
         ),
-        grip === "tail" ? "held-tail" : "held-ear",
+        systemStill ? "none" : grip === "tail" ? "held-tail" : "held-ear",
       );
       const held = await pet.webContents.executeJavaScript(`(async()=>{
         const image=document.querySelector('.wenwen-held'); const loaded=image && getComputedStyle(image).backgroundImage.includes('wenwen-held.png');
@@ -406,7 +435,7 @@ module.exports = async ({
     ).workArea;
     const savedBounds = pet.getBounds();
     await pet.webContents.executeJavaScript(
-      `document.querySelector('#motion').checked=false; window.treehole.command('pet-motion-blocked', false)`,
+      `document.querySelector('#motion').checked=false; window.treehole.command('pet-motion-blocked', matchMedia('(prefers-reduced-motion: reduce)').matches)`,
     );
     for (const direction of [-1, 1]) {
       await run(`window.treehole.command('pet-mode','idle')`);
@@ -422,6 +451,10 @@ module.exports = async ({
       assert.equal(pet.getPosition()[1], runY);
       const startX = pet.getPosition()[0];
       await new Promise((r) => setTimeout(r, 200));
+      if (systemStill) {
+        assert.equal(pet.getPosition()[0], startX);
+        continue;
+      }
       assert.ok(
         (pet.getPosition()[0] - startX) * direction > 0,
         "窗口必须沿朝向移动",
@@ -544,6 +577,7 @@ module.exports = async ({
         `document.querySelector('.wenwen-interaction').dataset.frame`,
       );
       if (interactionMode === "hug-icon") assert.equal(settled, "2");
+      else if (systemStill) assert.equal(settled, "3");
       else {
         await new Promise((resolve) => setTimeout(resolve, 360));
         assert.notEqual(
@@ -569,9 +603,10 @@ module.exports = async ({
         return {loaded:image.naturalWidth>0,display:style.display,animation:style.animationName,before,after:getComputedStyle(sheet).backgroundPositionX};
       })()`);
       assert.equal(frame.loaded, true);
-      assert.equal(frame.display, "block");
-      assert.equal(frame.animation, "animal-frames");
-      assert.notEqual(frame.before, frame.after);
+      assert.equal(frame.display, systemStill ? "none" : "block");
+      assert.equal(frame.animation, systemStill ? "none" : "animal-frames");
+      if (systemStill) assert.equal(frame.before, frame.after);
+      else assert.notEqual(frame.before, frame.after);
       await new Promise((r) => setTimeout(r, 100));
       fs.writeFileSync(
         path.join(out, "wenwen-" + animalMode + ".png"),

@@ -21,7 +21,7 @@ function render(s) {
     ? "已保存：允许主动开口"
     : "已保存：主动开口已关闭";
   renderChat(s.chat);
-  $(".version").textContent = `主体预览版 / ${s.version}`;
+  $(".version").textContent = `问问桌面版 / ${s.version}`;
   $("#proactive-status").textContent = s.settings.proactiveEnabled
     ? "由规则控制主动开口"
     : "默认保持安静";

@@ -1,5 +1,12 @@
 function render(s) {
   const state = s.petState;
+  wenwenMotion.before(
+    state.mode,
+    s.petAir,
+    s.petTravel,
+    s.iconInteraction,
+    state.active,
+  );
   document.body.dataset.air = s.petAir?.phase || "ground";
   document.body.dataset.grip = s.petAir?.grip || "body";
   document.body.dataset.direction = String(s.petTravel?.direction || -1);
@@ -22,6 +29,7 @@ function render(s) {
   bubble.hidden = !state.text;
   document.body.dataset.mode = state.mode;
   document.body.classList.toggle("paused", !state.active || document.hidden);
+  expressiveActions.update();
 }
 let latest;
 window.treehole.subscribe((s) => {
@@ -42,16 +50,27 @@ document.querySelector("#open").onclick = () =>
 document.querySelector("#motion").onchange = (e) => {
   localStorage.setItem("petReducedMotion", String(e.target.checked));
   document.body.classList.toggle("reduced-motion", e.target.checked);
+  expressiveActions.update();
 };
 const reduced = localStorage.getItem("petReducedMotion") === "true";
 document.querySelector("#motion").checked = reduced;
 document.body.classList.toggle("reduced-motion", reduced);
 
+let lastActionRequest = 0;
 async function triggerAction(mode) {
+  const request = ++lastActionRequest;
+  const repeat = latest?.petState.mode === mode;
   const r = await window.treehole.command("pet-mode", mode);
+  if (request !== lastActionRequest) return;
   if (r.ok) {
     latest = r.data;
     render(latest);
+    if (repeat) expressiveActions.replay(mode);
+    const restoreFocus = document.activeElement?.closest(
+      "#actions-panel, #pet-tools",
+    );
+    setToolsOpen(false);
+    if (restoreFocus) toolsToggle.focus({ preventScroll: true });
   }
   document.querySelector("#action-status").textContent = r.ok
     ? `已切换：${document.querySelector(`#pet-mode option[value="${mode}"]`).textContent}`
@@ -85,18 +104,19 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
+const systemMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function syncMotionBlock() {
-  window.treehole.command(
-    "pet-reduced-motion",
-    document.querySelector("#motion").checked,
-  );
+  const still =
+    systemMotion.matches || document.querySelector("#motion").checked;
+  window.treehole.command("pet-reduced-motion", still);
   window.treehole.command(
     "pet-motion-blocked",
-    document.querySelector("#motion").checked ||
+    still ||
       document.hidden ||
       document.querySelector(".pet-stage").matches(":hover"),
   );
 }
+systemMotion.addEventListener("change", syncMotionBlock);
 document.querySelector("#motion").addEventListener("change", syncMotionBlock);
 document.addEventListener("visibilitychange", syncMotionBlock);
 document
@@ -119,8 +139,15 @@ draggablePet.addEventListener("pointerdown", (event) => {
   event.preventDefault();
   dragPointer = event.pointerId;
   draggablePet.setPointerCapture(event.pointerId);
-  document.body.classList.add("dragging");
   const grip = event.target.closest("[data-grip]")?.dataset.grip || "body";
+  wenwenMotion.before(
+    latest?.petState.mode,
+    { phase: "held", grip },
+    null,
+    null,
+    latest?.petState.active,
+  );
+  document.body.classList.add("dragging");
   document.body.dataset.grip = grip;
   document.body.dataset.air = "held";
   window.treehole.command("pet-drag", grip);
@@ -171,7 +198,7 @@ function animateInteraction() {
     }
     const still =
       document.body.classList.contains("reduced-motion") ||
-      matchMedia("(prefers-reduced-motion: reduce)").matches;
+      systemMotion.matches;
     const elapsed = Math.max(0, performance.now() - actionStarted);
     let a, b, blend;
     if (still) {
@@ -200,6 +227,8 @@ function animateInteraction() {
   } else {
     lastInteractionKey = "";
   }
+  expressiveActions.update();
+  wenwenMotion.paint();
   requestAnimationFrame(animateInteraction);
 }
 requestAnimationFrame(animateInteraction);
