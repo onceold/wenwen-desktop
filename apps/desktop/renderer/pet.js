@@ -31,6 +31,10 @@ function render(s) {
   bubble.hidden = !state.text;
   renderInvitation(s.invitation);
   document.body.dataset.mode = state.mode;
+  document.body.dataset.automatic = String(s.petMotion === "auto");
+  const status = document.querySelector("#action-status");
+  if (s.motionStatus && status.textContent !== s.motionStatus)
+    status.textContent = s.motionStatus;
   document.body.classList.toggle("paused", !state.active || document.hidden);
   expressiveActions.update();
 }
@@ -86,6 +90,8 @@ for (const option of document.querySelector("#pet-mode").options) {
   button.type = "button";
   button.textContent = option.textContent;
   button.dataset.petAction = option.value;
+  if (option.value === "auto")
+    button.title = "使用当前模型安排动作，消耗模型额度。选择其他动作可关闭。";
   button.disabled = true;
   button.setAttribute("aria-pressed", "false");
   button.onclick = () => triggerAction(option.value);

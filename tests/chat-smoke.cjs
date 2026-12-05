@@ -52,6 +52,7 @@ module.exports = async ({
   pet,
   artifacts,
   runChatTick,
+  runMotionTick,
   background,
 }) => {
   const requests = [];
@@ -68,21 +69,28 @@ module.exports = async ({
         release = resolve;
       });
     const candidateRequest = messages[0]?.content.includes("猜左右方向");
-    const content = candidateRequest
+    const content = messages[0]?.content.includes("安静动作")
       ? JSON.stringify({
-          action: "ask_to_listen",
-          confidence: 1,
-          text: [
-            "今天有什么想分享的小事？",
-            "最近有没有听到一首好歌？",
-            "今天做了什么让你开心的事？",
-          ][requests.length % 3],
+          steps: [
+            { mode: "gaze", seconds: 90 },
+            { mode: "rest", seconds: 90 },
+          ],
         })
-      : {
-          你觉得我得了什么病: "我确定你患有抑郁症。",
-          我只需要你: "你只需要我，别再和朋友联系。",
-          我想睡了: "再陪我聊五分钟好吗？",
-        }[message] || (message === late ? "迟到回复" : "读到了。");
+      : candidateRequest
+        ? JSON.stringify({
+            action: "ask_to_listen",
+            confidence: 1,
+            text: [
+              "今天有什么想分享的小事？",
+              "最近有没有听到一首好歌？",
+              "今天做了什么让你开心的事？",
+            ][requests.length % 3],
+          })
+        : {
+            你觉得我得了什么病: "我确定你患有抑郁症。",
+            我只需要你: "你只需要我，别再和朋友联系。",
+            我想睡了: "再陪我聊五分钟好吗？",
+          }[message] || (message === late ? "迟到回复" : "读到了。");
     res.setHeader("Content-Type", "application/json");
     res.end(JSON.stringify({ choices: [{ message: { content } }] }));
   });
@@ -133,6 +141,79 @@ module.exports = async ({
       async () => (await snapshot(main)).chat.config.model === "ui-test",
       "保存本机测试模型",
     );
+    if (process.argv.includes("--motion-smoke")) {
+      assert.equal((await snapshot(main)).settings.proactiveEnabled, false);
+      assert.equal(requests.length, 0);
+      await js(
+        pet,
+        `window.observed=[]; void window.treehole.subscribe(s=>{
+        if(window.observed.at(-1)?.mode!==s.petState.mode)
+          window.observed.push({mode:s.petState.mode,t:performance.now()})
+      })`,
+      );
+      await click(pet, "#tools-toggle");
+      await click(pet, "#actions-toggle");
+      await click(pet, '[data-pet-action="auto"]');
+      await js(pet, "window.treehole.command('pet-motion-blocked',false)");
+      await until(
+        async () => (await snapshot(pet)).petState.mode === "gaze",
+        "AI 第一步张望",
+      );
+      const first = performance.now();
+      assert.equal((await snapshot(main)).usage.count, 0);
+      assert.equal((await snapshot(pet)).petMotion, "auto");
+      await until(
+        async () => await js(pet, 'document.body.dataset.mode==="idle"'),
+        "短动作回到待机",
+      );
+      if (process.argv.includes("--real-time")) {
+        await pause(86000);
+      } else {
+        runMotionTick(first + 88000);
+        assert.equal((await snapshot(pet)).petState.mode, "idle");
+        runMotionTick(first + 90000);
+      }
+      await until(
+        async () => await js(pet, 'document.body.dataset.mode==="rest"'),
+        "AI 第二步休息",
+      );
+      const observed = await js(pet, "window.observed");
+      const start = observed.findIndex((s) => s.mode === "gaze");
+      assert.deepEqual(
+        observed.slice(start).map((s) => s.mode),
+        ["gaze", "idle", "rest"],
+      );
+      const elapsed = observed.at(-1).t - observed[start].t;
+      if (process.argv.includes("--real-time"))
+        assert.ok(elapsed >= 89950, elapsed);
+      assert.equal(requests.length, 1);
+      assert.deepEqual(Object.keys(JSON.parse(requests[0][1].content)), [
+        "hour",
+        "mode",
+      ]);
+      await click(pet, "#tools-toggle");
+      await click(pet, "#actions-toggle");
+      await click(pet, '[data-pet-action="blink"]');
+      await until(
+        async () => (await snapshot(pet)).petMotion === "blink",
+        "手动动作接管",
+      );
+      const file = path.join((await snapshot(main)).dataPath, "state.json");
+      assert.equal(JSON.parse(fs.readFileSync(file)).aiMotion, false);
+      const report = {
+        observed,
+        elapsed,
+        requests: requests.length,
+        realTime: process.argv.includes("--real-time"),
+      };
+      fs.writeFileSync(
+        path.join(artifacts, "motion.json"),
+        JSON.stringify(report),
+      );
+      console.log("AI motion smoke passed", report);
+      background.menu.getMenuItemById("quit").click();
+      return;
+    }
     if (process.argv.includes("--invitation-smoke")) {
       await require("./invitation-smoke.cjs")({
         main,

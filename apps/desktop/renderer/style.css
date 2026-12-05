@@ -933,6 +933,11 @@ html.pet-document body {
   background-position-y: 100%;
   animation-duration: 1.2s;
 }
+.pet-body[data-automatic="true"]:is([data-mode="crawl"], [data-mode="scratch"])
+  .wenwen-animal {
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+}
 @keyframes animal-frames {
   0% {
     background-position-x: 0%;

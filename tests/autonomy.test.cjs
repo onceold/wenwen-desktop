@@ -29,16 +29,20 @@ test("autonomy respects idle boundaries and defaults to silence", () => {
   const frozen = Object.freeze({ ...input });
   assert.deepEqual(decide(frozen), decide(frozen));
 });
-test("autonomy occasionally proposes desktop icon play", () => {
+test("autonomy refuses AI access to desktop icons", () => {
   assert.equal(
-    decide({ purpose: "presence", sample: 0.98, idleSeconds: 0, hour: 12 })
-      .mode,
-    "hug-icon",
+    decide({ purpose: "presence", mode: "hug-icon", idleSeconds: 0, hour: 12 })
+      .action,
+    "nothing",
   );
   assert.equal(
-    decide({ purpose: "presence", sample: 0.99, idleSeconds: 0, hour: 12 })
-      .mode,
-    "nibble-icon",
+    decide({
+      purpose: "presence",
+      mode: "nibble-icon",
+      idleSeconds: 0,
+      hour: 12,
+    }).action,
+    "nothing",
   );
 });
 test("host evaluates only running modules; invalid/async output fails closed", async () => {
@@ -110,7 +114,7 @@ test("host validates optional animation mode", async () => {
   assert.equal(
     h.evaluate("autonomy", {
       purpose: "presence",
-      sample: 0.6,
+      mode: "sway",
       idleSeconds: 0,
       hour: 12,
     }).mode,

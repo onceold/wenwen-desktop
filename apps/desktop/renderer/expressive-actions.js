@@ -109,16 +109,21 @@ const expressiveActions = (() => {
       canvas.style.transform = "";
       body.classList.add("playing-expression");
     }
+    const once = body.dataset.automatic === "true";
     const elapsed = Math.max(0, now - start);
     const landmarks = expressionFrames[name];
     let index;
     if (still) {
       index = stillFrames[name];
     } else if (name === "sway") {
-      index = Math.floor((((elapsed + 325) % 1850) / 1850) * landmarks.length);
+      index = Math.floor(
+        ((((once ? Math.min(elapsed, 1850) : elapsed) + 325) % 1850) / 1850) *
+          landmarks.length,
+      );
     } else {
       const curve = curves[name];
-      const t = elapsed % curve[curve.length - 1][0];
+      const duration = curve[curve.length - 1][0];
+      const t = once ? Math.min(elapsed, duration) : elapsed % duration;
       index = Math.round(track(curve, t) * (landmarks.length - 1));
       if (name === "hop") {
         // Compression, toe-off, ballistic flight, contact and settling.

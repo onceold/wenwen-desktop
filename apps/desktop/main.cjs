@@ -19,6 +19,9 @@ const {
 const {
   PresenceCycle,
 } = require("../../packages/core-services/presence-cycle.cjs");
+const {
+  MotionPlanner,
+} = require("../../packages/core-services/motion-planner.cjs");
 const { BackgroundRuntime } = require("./background.cjs");
 const fs = require("node:fs");
 const path = require("node:path");
@@ -125,6 +128,7 @@ const playful = new PlayfulPet();
 let caughtRunning = false;
 let restUntil = 0;
 function interruptPlay() {
+  motionPlanner?.cancel();
   const waiting = playful.round?.phase === "waiting";
   playful.round = null;
   caughtRunning = false;
@@ -160,6 +164,8 @@ function resetTravel() {
   travelMode = undefined;
   travel = { ...travel, phase: "idle" };
 }
+let motionPlanner;
+let motionStatus = "";
 const presence = new PresenceCycle((input) => host.evaluate("autonomy", input));
 
 const html = (name) => path.join(__dirname, "renderer", name + ".html");
@@ -197,7 +203,12 @@ function snapshot(recipient) {
     guessId: playful.round?.phase === "waiting" ? playful.round.id : null,
     petAir: air,
     iconInteraction,
-    petMotion: presence.manual ? presence.mode : "auto",
+    petMotion: presence.manual
+      ? presence.mode
+      : store.state.aiMotion === true
+        ? "auto"
+        : "idle",
+    motionStatus,
     petVisible: !!pet && !pet.isDestroyed() && pet.isVisible(),
     rule: checkAction(store.state, { action: "soft_nudge", confidence: 1 }),
     dataPath: data,
@@ -361,6 +372,10 @@ async function start() {
       },
     );
 
+  motionPlanner = new MotionPlanner(presence, {
+    getConfig: () => modelSettings.get(),
+    fetch: (url, options) => session.defaultSession.fetch(url, options),
+  });
   host = new ModuleHost((id) => ({
     apiVersion: 1,
     storage: moduleStorage(data, id),
@@ -669,55 +684,73 @@ async function start() {
       publish();
     }
   }, 30);
-  petTick = setInterval(() => {
+  function motionPauseReason() {
+    if (
+      quitting ||
+      !pet?.isVisible() ||
+      !petState.active ||
+      !host.list().some((m) => m.id === "autonomy" && m.status === "running")
+    )
+      return "桌宠已暂停";
+    if (presence.manual || store.state.aiMotion !== true)
+      return "选「AI 自主」联网安排动作，最短间隔 90 秒";
+    if (petReducedMotion || nativeTheme.prefersReducedMotion)
+      return "减动中，AI 动作已暂停";
+    if (!modelSettings.public().ready) return "请先在工作台配置模型";
+    try {
+      if (!["active", "idle"].includes(powerMonitor.getSystemIdleState(180)))
+        return "锁屏时暂停";
+    } catch {
+      return "暂时无法判断锁屏状态";
+    }
+    return "";
+  }
+  function motionBusy() {
+    return !!(
+      dragging ||
+      air.phase !== "ground" ||
+      playful.round ||
+      petState.get().text ||
+      chatWindow?.isVisible() ||
+      voiceHost.isOpen() ||
+      chat.controller ||
+      Date.now() < restUntil
+    );
+  }
+  function runMotionTick(now = performance.now()) {
     const active = host
       .list()
       .some((m) => m.id === "pet-presence" && m.status === "running");
     if (petState.active !== active) petState.setActive(active);
-    let idleSeconds = -1;
-    try {
-      if (["active", "idle"].includes(powerMonitor.getSystemIdleState(180)))
-        idleSeconds = powerMonitor.getSystemIdleTime();
-    } catch {}
-    const previousMode = presence.mode;
+    const reason = motionPauseReason();
+    const busy = motionBusy();
+    if (reason || busy) motionPlanner.cancel();
+    else if (!smoke || process.argv.includes("--motion-smoke")) {
+      void motionPlanner.refresh(
+        now,
+        new Date().getHours(),
+        () => !motionPauseReason() && !motionBusy(),
+      );
+    }
     const mode = presence.tick({
       visible: !!pet?.isVisible(),
       enabled:
         active &&
         host.list().some((m) => m.id === "autonomy" && m.status === "running"),
-      now: Date.now(),
-      idleSeconds,
-      hour: new Date().getHours(),
+      ai: !reason,
+      blocked: busy || travelBlocked,
+      now,
     });
-    if (
-      active &&
-      mode === "run" &&
-      previousMode !== "run" &&
-      !presence.manual &&
-      !playful.round &&
-      !travelBlocked &&
-      !petReducedMotion &&
-      !nativeTheme.prefersReducedMotion &&
-      air.phase === "ground" &&
-      !petState.get().text &&
-      pet?.isVisible() &&
-      Date.now() >= restUntil
-    ) {
-      const b = pet.getBounds();
-      playful.start(
-        "pass",
-        b,
-        screen.getDisplayMatching(b).workArea,
-        Date.now(),
-      );
-    }
+    motionStatus =
+      reason || (busy ? "互动结束后继续 AI 动作" : motionPlanner.status);
     if (active && !playful.round && Date.now() >= restUntil)
       petState.set(
         ["hug-icon", "nibble-icon"].includes(mode) && !iconInteraction
           ? "idle"
           : mode,
       );
-  }, 1000);
+  }
+  petTick = setInterval(runMotionTick, 1000);
   pet.once("ready-to-show", () => {
     if (!backgroundStart) pet.showInactive();
   });
@@ -816,6 +849,7 @@ async function start() {
     }
     if (
       !modelSettings.public().ready ||
+      motionPlanner.client.controller ||
       now.getTime() - lastInviteAttempt < 120000
     )
       return;
@@ -840,6 +874,7 @@ async function start() {
             const b = pet.getBounds();
             if (
               presence.manual ||
+              performance.now() < presence.nextAt ||
               petReducedMotion ||
               nativeTheme.prefersReducedMotion ||
               !playful.start(
@@ -850,6 +885,7 @@ async function start() {
               )
             )
               return { allowed: false };
+            presence.pauseAfterPlay(performance.now());
             if (c.action === "pass") {
               playful.lastOutcome = "自己路过";
               return { allowed: true };
@@ -1006,6 +1042,7 @@ async function start() {
           case "model-save":
             if (sender !== main) throw Error("请在工作台配置模型");
             modelSettings.save(payload);
+            motionPlanner.forget();
             interruptPlay();
             chat.clear();
             break;
@@ -1199,7 +1236,10 @@ async function start() {
               air = { phase: "ground", grip: "body" };
             }
             resetTravel();
-            presence.choose(payload, Date.now());
+            presence.choose(payload, performance.now());
+            if ((store.state.aiMotion === true) !== (payload === "auto"))
+              store.persist({ aiMotion: payload === "auto" });
+            motionStatus = motionPauseReason() || motionPlanner.status;
             petState.say("", 0);
             petState.set(presence.mode);
             break;
@@ -1311,6 +1351,7 @@ async function start() {
       host,
       backgroundStart,
       runChatTick,
+      runMotionTick,
     });
   }
 }
@@ -1318,6 +1359,7 @@ app.on("before-quit", (event) => {
   if (quitting || !host) return;
   event.preventDefault();
   quitting = true;
+  motionPlanner?.cancel();
   voiceHost?.close();
   memory?.db.close();
   clearInterval(chatTick);
