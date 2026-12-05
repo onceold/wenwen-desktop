@@ -1,0 +1,66 @@
+body {
+  padding: 10px;
+  font-size: 15px;
+}
+#menu button {
+  width: 100%;
+  border: 0;
+  text-align: left;
+  padding: 10px 14px;
+}
+#menu .icon {
+  margin-right: 14px;
+}
+#menu small {
+  text-align: center;
+  font-size: 12px;
+}
+#actions {
+  padding: 4px 8px;
+}
+#actions button {
+  padding: 9px 4px;
+  font-size: 14px;
+}
+#actions #back {
+  font-size: 18px;
+  font-weight: 600;
+  color: inherit;
+}
+#actions .icon {
+  margin-right: 6px;
+}
+#choice,
+#objects,
+#moves {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 6px;
+}
+#moves {
+  grid-template-columns: repeat(3, 1fr);
+}
+#hint {
+  font-size: 13px;
+  min-height: 36px;
+}
+.line {
+  justify-content: space-between;
+}
+.line small {
+  margin: 0;
+  font-size: 13px;
+}
+.row {
+  font-size: 15px;
+  padding: 15px 0 5px;
+  border: 0;
+}
+#failure {
+  color: #b5262c;
+}
+#voice-hold {
+  touch-action: none;
+  user-select: none;
+}

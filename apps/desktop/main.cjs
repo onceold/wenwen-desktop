@@ -89,6 +89,64 @@ let chat,
   previousLine = "",
   lastConversationAt = 0;
 let chatWindow, memory;
+const { beside } = require("./placement.cjs");
+let toolsWindow,
+  toolsPage = "",
+  pendingMessage = "";
+function placeTools() {
+  if (!toolsWindow || !toolsPage || !pet) return;
+  const a = pet.getBounds(),
+    area = screen.getDisplayMatching(a).workArea;
+  toolsWindow.setBounds(
+    beside(
+      a,
+      area,
+      ...(toolsPage === "actions" ? [352, 472, 0] : [198, 226, 48]),
+    ),
+  );
+}
+function hideTools() {
+  toolsPage = "";
+  toolsWindow?.hide();
+}
+function showTools(page) {
+  if (!pet?.isVisible()) throw Error("请先显示桌宠");
+  toolsPage = page;
+  if (!toolsWindow) {
+    toolsWindow = create("tools", {
+      width: 198,
+      height: 226,
+      show: false,
+      frame: false,
+      resizable: false,
+      skipTaskbar: true,
+      alwaysOnTop: true,
+      title: "问问菜单",
+    });
+    toolsWindow.once("ready-to-show", () => {
+      if (toolsPage && pet?.isVisible()) {
+        placeTools();
+        toolsWindow.show();
+        publish();
+      }
+    });
+    toolsWindow.on("closed", () => {
+      toolsWindow = null;
+      toolsPage = "";
+      publish();
+    });
+    toolsWindow.on("blur", () => {
+      if (!voiceHost.isOpen() && toolsPage) {
+        hideTools();
+        publish();
+      }
+    });
+  } else {
+    placeTools();
+    toolsWindow.show();
+  }
+}
+
 function memoryStore() {
   if (!memory)
     memory =
@@ -172,10 +230,30 @@ const html = (name) => path.join(__dirname, "renderer", name + ".html");
 function snapshot(recipient) {
   const now = new Date();
   const petSnapshot = petState.get();
+  if (recipient && recipient === toolsWindow)
+    return {
+      petState: { active: petSnapshot.active },
+      modules: host.list().map(({ id, status }) => ({ id, status })),
+      petMotion: presence.manual
+        ? presence.mode
+        : store.state.aiMotion
+          ? "auto"
+          : "idle",
+      motionStatus,
+      toolsPage,
+      reduced: petReducedMotion,
+    };
   return {
     chat: chat
       ? {
           messages: recipient && recipient === chatWindow ? chat.messages : [],
+          pending:
+            recipient &&
+            recipient === chatWindow &&
+            !chat.isInvitation &&
+            (chat.controller || chat.error)
+              ? pendingMessage
+              : "",
           searching: !!chat.searching,
           busy: !!chat.controller && !chat.isInvitation,
           error: chat.error,
@@ -208,7 +286,12 @@ function snapshot(recipient) {
       : store.state.aiMotion === true
         ? "auto"
         : "idle",
+    interactionBusy:
+      !!chatWindow?.isVisible() || !!voiceHost?.isOpen() || !!toolsPage,
     motionStatus,
+    toolsPage,
+    reduced: petReducedMotion,
+    systemReduced: nativeTheme.prefersReducedMotion,
     petVisible: !!pet && !pet.isDestroyed() && pet.isVisible(),
     rule: checkAction(store.state, { action: "soft_nudge", confidence: 1 }),
     dataPath: data,
@@ -219,7 +302,7 @@ function snapshot(recipient) {
   };
 }
 function publish() {
-  for (const w of [main, pet, chatWindow])
+  for (const w of [main, pet, chatWindow, toolsWindow])
     if (w && !w.isDestroyed())
       w.webContents.send("treehole:state", snapshot(w));
 }
@@ -251,11 +334,7 @@ function openChat() {
     area = screen.getDisplayMatching(bounds).workArea;
   const width = Math.min(400, area.width),
     height = Math.min(520, area.height);
-  const x = Math.max(
-    area.x,
-    Math.min(bounds.x - width - 12, area.x + area.width - width),
-  );
-  const y = Math.max(area.y, Math.min(bounds.y, area.y + area.height - height));
+  const { x, y } = beside(bounds, area, width, height, 0);
   chatWindow = create("chat", {
     width,
     height,
@@ -265,6 +344,10 @@ function openChat() {
     resizable: true,
     alwaysOnTop: true,
     title: "和问问聊聊",
+    minWidth: Math.min(360, width),
+    minHeight: Math.min(420, height),
+    titleBarStyle: "hidden",
+    titleBarOverlay: { color: "#ffffff", symbolColor: "#203856", height: 47 },
     backgroundColor: "#f5f8fe",
   });
   chatWindow.once("ready-to-show", () => {
@@ -333,6 +416,7 @@ function sendConversation(payload) {
   interruptPlay();
   lastConversationAt = Date.now();
   recordInviteOutcome(false);
+  pendingMessage = intent ? "" : payload;
   if (intent) {
     void chat.replyZhihu(payload, intent);
     return;
@@ -367,6 +451,7 @@ async function start() {
         getConfig: () => modelSettings.get(),
         fetch: (url, options) => session.defaultSession.fetch(url, options),
         onChange: () => {
+          if (chat && !chat.controller && !chat.error) pendingMessage = "";
           if (host) publish();
         },
       },
@@ -416,13 +501,17 @@ async function start() {
   );
   session.defaultSession.setPermissionCheckHandler(() => false);
   voiceHost = require("./voice-window.cjs").createVoiceHost((text) => {
+    if (smoke) throw Error("测试录音已转写，未发送");
     sendConversation(text);
     openChat();
+    setImmediate(hideTools);
   });
   for (const event of ["suspend", "lock-screen"])
     powerMonitor.on(event, voiceHost.close);
   main = create("index", {
     show: !backgroundStart,
+    titleBarStyle: "hidden",
+    titleBarOverlay: { color: "#ffffff", symbolColor: "#203856", height: 63 },
     width: 1180,
     height: 820,
     minWidth: 980,
@@ -465,6 +554,7 @@ async function start() {
     }
   };
   pet.on("moved", () => {
+    placeTools();
     clearTimeout(positionTimer);
     positionTimer = setTimeout(savePosition, 300);
   });
@@ -473,6 +563,7 @@ async function start() {
     const [x, y] = pet.getPosition();
     const next = visiblePosition({ x, y }, areas());
     movePetWindow(pet, next.x, next.y);
+    placeTools();
   };
   for (const event of [
     "display-added",
@@ -557,6 +648,7 @@ async function start() {
         areas(),
       );
       movePetWindow(pet, next.x, next.y);
+      placeTools();
       travelAt = now;
       return;
     }
@@ -644,6 +736,7 @@ async function start() {
       !pet.isDestroyed() &&
       pet.isVisible() &&
       state.active &&
+      !toolsPage &&
       !travelBlocked &&
       !nativeTheme.prefersReducedMotion &&
       host.list().some((m) => m.id === "autonomy" && m.status === "running");
@@ -717,6 +810,7 @@ async function start() {
       Date.now() < restUntil
     );
   }
+  let lastStatusKey = "";
   function runMotionTick(now = performance.now()) {
     const active = host
       .list()
@@ -738,7 +832,7 @@ async function start() {
         active &&
         host.list().some((m) => m.id === "autonomy" && m.status === "running"),
       ai: !reason,
-      blocked: busy || travelBlocked,
+      blocked: busy || travelBlocked || !!toolsPage,
       now,
     });
     motionStatus =
@@ -749,6 +843,17 @@ async function start() {
           ? "idle"
           : mode,
       );
+    const statusKey = [
+      busy,
+      !!chatWindow?.isVisible(),
+      motionStatus,
+      Math.floor(Date.now() / 60000),
+      nativeTheme.prefersReducedMotion,
+    ].join();
+    if (statusKey !== lastStatusKey) {
+      lastStatusKey = statusKey;
+      publish();
+    }
   }
   petTick = setInterval(runMotionTick, 1000);
   pet.once("ready-to-show", () => {
@@ -766,6 +871,11 @@ async function start() {
     icon: path.join(__dirname, "assets", "wenwen.ico"),
     isQuitting: () => quitting,
     onChange: publish,
+    onBackground: () => {
+      hideTools();
+      chatWindow?.hide();
+      voiceHost.close();
+    },
   });
   background.start();
   main.on("hide", () => {
@@ -773,6 +883,7 @@ async function start() {
       petState.holdInvitation(petState.invitation.id, main.id, false);
   });
   pet.on("hide", () => {
+    hideTools();
     interruptPlay();
     chatWindow?.hide();
     dragging = null;
@@ -783,6 +894,7 @@ async function start() {
     petState.set("idle");
   });
   const pausePresence = () => {
+    hideTools();
     interruptPlay();
     presence.reset();
     resetTravel();
@@ -798,6 +910,7 @@ async function start() {
   });
   const canInvite = (now = new Date()) =>
     !quitting &&
+    !toolsPage &&
     !chatWindow?.isVisible() &&
     !voiceHost.isOpen() &&
     !petState.invitation &&
@@ -938,21 +1051,71 @@ async function start() {
           ok: false,
           error: { code: "APP_CLOSING", message: "问问正在退出" },
         };
-      const sender = [main, pet, chatWindow].find(
+      const sender = [main, pet, chatWindow, toolsWindow].find(
         (w) => w && !w.isDestroyed() && w.webContents === event.sender,
       );
       if (
         !sender ||
         event.senderFrame !== event.sender.mainFrame ||
-        !Object.values({
-          index: html("index"),
-          pet: html("pet"),
-          chat: html("chat"),
-        }).some((f) => pathToFileURL(f).href === event.senderFrame.url)
+        pathToFileURL(
+          html(
+            sender === main
+              ? "index"
+              : sender === pet
+                ? "pet"
+                : sender === chatWindow
+                  ? "chat"
+                  : "tools",
+          ),
+        ).href !== event.senderFrame.url
       )
         throw Error("拒绝未经授权的请求");
       try {
+        if (
+          sender === toolsWindow &&
+          (![
+            "snapshot",
+            "voice-open",
+            "voice-release",
+            "voice-cancel",
+            "voice-outside",
+            "reduce",
+            "tools",
+            "show-main",
+            "chat-open",
+            "pet-mode",
+          ].includes(command) ||
+            (!sender.isVisible() && command !== "snapshot"))
+        )
+          throw Error("菜单请求无效");
         switch (command) {
+          case "tools":
+            if (sender !== pet && sender !== toolsWindow)
+              throw Error("请从桌宠打开菜单");
+            if (payload === "close" || (payload === "toggle" && toolsPage))
+              hideTools();
+            else showTools(payload === "actions" ? "actions" : "menu");
+            break;
+          case "reduce":
+            if (
+              (sender !== main && sender !== toolsWindow) ||
+              typeof payload !== "boolean"
+            )
+              throw Error("减动参数无效");
+            petReducedMotion = payload;
+            pet.webContents.send("treehole:reduce", payload);
+            break;
+          case "model-settings":
+            if (sender !== chatWindow) throw Error("请从聊天打开模型设置");
+            chatWindow.hide();
+            background.showMain();
+            main.webContents.send("treehole:model-settings");
+            break;
+          case "voice-outside":
+            if (sender !== toolsWindow && sender !== pet)
+              throw Error("录音参数无效");
+            voiceHost.outside(payload === true);
+            break;
           case "zhihu-check":
           case "zhihu-open":
           case "zhihu-stop":
@@ -961,14 +1124,20 @@ async function start() {
               data: await zhihuCheck(command, payload, sender),
             };
           case "voice-open":
-            if (sender !== pet || !sender.isVisible() || sender.isMinimized())
+            if (
+              (sender !== pet && sender !== toolsWindow) ||
+              !pet.isVisible() ||
+              !sender.isVisible() ||
+              sender.isMinimized()
+            )
               throw Error("请在桌宠菜单按住说话");
             interruptPlay();
             voiceHost.open(sender);
             break;
           case "voice-release":
           case "voice-cancel":
-            if (sender !== pet) throw Error("只允许桌宠结束录音");
+            if (sender !== pet && sender !== toolsWindow)
+              throw Error("只允许桌宠结束录音");
             if (command === "voice-release") voiceHost.release();
             else voiceHost.close();
             break;
@@ -1004,7 +1173,9 @@ async function start() {
             break;
           }
           case "chat-open":
-            if (sender !== pet) throw Error("请在桌宠打开聊天");
+            if (![pet, main, toolsWindow].includes(sender))
+              throw Error("请从首页或桌宠打开聊天");
+            hideTools();
             interruptPlay();
             openChat();
             break;
@@ -1044,6 +1215,7 @@ async function start() {
             modelSettings.save(payload);
             motionPlanner.forget();
             interruptPlay();
+            pendingMessage = "";
             chat.clear();
             break;
           case "chat-zhihu-open":
@@ -1072,6 +1244,7 @@ async function start() {
               throw Error("请从聊天窗口结束本次对话");
             if (payload === "followup") store.scheduleFollowup();
             lastConversationAt = Date.now();
+            pendingMessage = "";
             chat.clear();
             chatWindow.hide();
             break;
@@ -1085,6 +1258,7 @@ async function start() {
             break;
           case "chat-clear":
             if (sender !== chatWindow) throw Error("请在聊天窗口清空");
+            pendingMessage = "";
             chat.clear();
             break;
           case "snapshot":
@@ -1165,6 +1339,7 @@ async function start() {
                   areas(),
                 );
                 movePetWindow(pet, next.x, next.y);
+                placeTools();
               }
               dragging = {
                 origin: pet.getBounds(),
@@ -1236,7 +1411,11 @@ async function start() {
               air = { phase: "ground", grip: "body" };
             }
             resetTravel();
+            const repeated = petState.get().mode === payload;
             presence.choose(payload, performance.now());
+            if (sender !== pet && repeated)
+              pet.webContents.send("treehole:repeat", payload);
+            hideTools();
             if ((store.state.aiMotion === true) !== (payload === "auto"))
               store.persist({ aiMotion: payload === "auto" });
             motionStatus = motionPauseReason() || motionPlanner.status;
@@ -1310,6 +1489,7 @@ async function start() {
               }),
             };
           case "show-main":
+            hideTools();
             background.showMain();
             break;
           case "background":

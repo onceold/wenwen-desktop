@@ -1,32 +1,122 @@
 #memory-editor {
-  color: #243747;
-  background: #fff;
-  border: 1px solid #b7cbd9;
-  border-radius: 14px;
-  padding: 18px;
-  width: min(90vw, 410px);
-  max-height: 90vh;
-  overflow: auto;
-}
-#memory-editor::backdrop {
-  background: rgb(24 38 53 / 35%);
+  overflow: hidden;
+  padding: 18px 22px;
 }
 #memory-fields {
-  display: grid;
-  gap: 8px;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(94vh - 40px);
 }
-#memory-fields label {
+#memory-fields .line {
+  justify-content: space-between;
+}
+.form-body {
+  min-height: 0;
+  overflow: auto;
+  padding: 5px;
+}
+.form-body label {
   display: block;
+  margin-top: 12px;
 }
-#memory-fields textarea,
-#memory-fields input:not([type="checkbox"]),
-#memory-fields select {
+.form-body .line {
+  display: flex;
+}
+.form-body input:not([type="checkbox"]),
+.form-body textarea,
+.form-body select {
   display: block;
   width: 100%;
-  box-sizing: border-box;
+  margin-top: 4px;
 }
-#memory-list article {
-  padding: 12px 0;
-  border-bottom: 1px solid #dae3e8;
+.form-body textarea {
+  resize: vertical;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 12px;
+}
+#memory-error,
+#memory-status {
+  color: #b5262c;
+}
+#library {
+  display: grid;
+  grid-template-columns: 55% 1fr;
+  gap: 18px;
+  margin-top: 24px;
+}
+#memory-list,
+#memory-detail {
+  max-height: calc(100vh - 250px);
+  overflow: auto;
+  padding: 5px;
   overflow-wrap: anywhere;
+}
+#memory-list button {
+  display: block;
+  white-space: pre-wrap;
+  text-align: left;
+  width: 100%;
+  padding: 22px 24px;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  font-weight: 600;
+  font-size: 18px;
+}
+#memory-list [aria-current] {
+  background: #e2edff;
+}
+#memory-detail {
+  padding: 28px;
+  border-radius: 12px;
+}
+#memory-detail p {
+  white-space: pre-wrap;
+  color: inherit;
+}
+#memory-detail button:last-child {
+  color: #b5262c;
+  margin-left: 20px;
+}
+#memory-detail dl {
+  display: grid;
+  grid-template-columns: 75px 1fr;
+  gap: 14px;
+  border-block: 1px solid var(--line);
+  padding: 22px 0;
+}
+dd {
+  margin: 0;
+}
+dt {
+  color: var(--muted);
+}
+#memory-empty {
+  text-align: center;
+  margin-top: 15vh;
+}
+#memory-empty img {
+  width: 40px;
+  height: 40px;
+  margin-bottom: 16px;
+}
+.back {
+  display: none;
+}
+@media (max-width: 840px) {
+  #library,
+  .back {
+    display: block;
+  }
+  #library:not(.selected) #memory-detail,
+  #library.selected #memory-list {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .pair {
+    display: block;
+  }
 }

@@ -1,5 +1,14 @@
 const state = document.querySelector("#state");
-let flush;
+let flush,
+  outside = false;
+function phase(name, tip) {
+  if (document.body.dataset.phase === name) return;
+  document.body.dataset.phase = name;
+  document.querySelector("#symbol").src = "icons/" + name + ".svg";
+  document.querySelector("small").textContent = tip;
+}
+window.voice.onOutside((value) => (outside = value));
+
 let stream,
   context,
   countdown,
@@ -56,6 +65,7 @@ window.voice.onStart(async () => {
     node.port.onmessage = ({ data }) => {
       if (data instanceof Int16Array && !stopped) {
         release();
+        phase("loader-circle", "原始录音不上传");
         state.textContent = "正在本地转写…";
         window.voice
           .transcribe(data)
@@ -82,11 +92,22 @@ window.voice.onStart(async () => {
     function tick() {
       const seconds = Math.ceil((deadline - performance.now()) / 1000);
       if (seconds <= 0) finish();
-      else state.textContent = "● 正在录音 · 剩余 " + seconds + " 秒";
+      else {
+        phase(
+          outside ? "mic-off" : "mic",
+          outside
+            ? "移回按钮可继续录音"
+            : "松开发送文字，移出后松开取消\n录音不上传",
+        );
+        state.textContent = outside
+          ? "松开即可取消"
+          : "正在录音 · 剩余 " + seconds + " 秒";
+      }
     }
   } catch (error) {
     if (stopped) return;
     release();
+    phase("triangle-alert", "");
     state.textContent =
       error.message === "permission" || error.name === "NotAllowedError"
         ? "未获麦克风权限。请检查系统麦克风隐私设置后重新打开。"

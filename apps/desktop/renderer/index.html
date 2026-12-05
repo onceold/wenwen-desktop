@@ -7,236 +7,202 @@
       content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'"
     />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="stylesheet" href="ui.css" />
     <title>问问</title>
-    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="workbench.css" />
     <link rel="stylesheet" href="memory.css" />
   </head>
   <body>
-    <aside>
-      <div class="brand">
-        <img class="brand-icon" src="wenwen.png" alt="问问头像" /><b
-          >问问<small>WENWEN</small></b
-        >
-      </div>
-      <div class="nav-label">你的陪伴空间</div>
-      <nav>
-        <button class="active" data-view="home">◉　陪伴概览</button
-        ><button data-view="modules">▦　功能模块</button
-        ><button data-view="settings">☷　陪伴设置</button>
+    <header class="bar">
+      <strong><img src="wenwen.png" alt="" />问问</strong>
+      <nav aria-label="主导航">
+        <button data-view="home" aria-current="page">首页</button
+        ><button data-view="rhythm">陪伴</button
+        ><button data-view="memory">记忆</button
+        ><button data-view="settings">设置</button>
       </nav>
-      <div class="sidebar-note">
-        <span class="dot"></span> 本地运行 · 由你掌控
-        <p>安静一点，也可以很温暖。</p>
+      <button
+        id="background"
+        aria-label="转入后台，隐藏全部窗口"
+        title="转入后台（隐藏全部窗口）"
+        data-icon="inbox"
+      ></button>
+    </header>
+    <section id="pending-invitation" hidden>
+      <img src="wenwen.png" alt="" />
+      <p role="status"></p>
+      <div data-invite-actions hidden>
+        <button class="primary" data-invite="accept">聊聊</button>
+        <button data-invite="decline">这次不了</button>
       </div>
-      <div class="version">问问桌面版</div>
-    </aside>
+    </section>
     <main>
-      <header>
-        <div>
-          <span class="eyebrow">A LITTLE SPACE FOR YOU</span>
-          <h1 id="page-title">陪你一起，慢慢找到答案。</h1>
-        </div>
-        <span class="pill">● 离线陪伴可用</span>
-      </header>
-      <section
-        id="pending-invitation"
-        class="panel"
-        hidden
-        aria-label="问问邀请你聊天"
-      >
-        <p role="status"></p>
-        <div
-          class="invitation-actions"
-          data-invite-actions
-          hidden
-          role="group"
-          aria-label="回复问问的聊天邀请"
-        >
-          <button type="button" class="primary" data-invite="accept">
-            聊聊
-          </button>
-          <button type="button" data-invite="decline">这次不了</button>
-        </div>
-      </section>
       <section id="home" class="view">
-        <div class="hero">
-          <div class="hero-copy">
-            <span class="tag">此刻 · 安静在场</span>
-            <h2>不必说什么，<br />我也会在这里。</h2>
-            <p>
-              忙碌的时候专注，休息的时候透口气。<br />你决定我们的陪伴节奏。
-            </p>
-            <div class="actions">
-              <button class="primary" id="preview">和问问打个招呼</button
-              ><button id="pet-toggle">隐藏桌宠</button>
-              <button id="background">转入后台</button>
-            </div>
-            <small>关闭工作台后继续运行，可从任务栏托盘打开或退出。</small>
-          </div>
-          <div class="scene">
-            <img
-              class="hero-mascot"
-              src="wenwen.png"
-              alt="安静陪伴你的蓝白小狐问问"
-            />
-            <div class="scene-caption">问问 · 陪你一起好奇</div>
-          </div>
+        <div class="scene">
+          <img src="wenwen.png" alt="蓝白小狐问问" /><button
+            class="primary"
+            id="start-chat"
+          >
+            和问问聊聊</button
+          ><button class="link" id="preview">打个招呼</button>
         </div>
-        <div class="stats">
-          <article>
-            <span>主动陪伴</span
-            ><strong id="proactive-status">默认保持安静</strong
-            ><small id="rule-reason">正在读取规则</small>
-          </article>
-          <article>
-            <span>今日打扰预算</span
-            ><strong
-              ><b id="budget-count">0</b
-              ><em> / <span id="budget-limit">4</span> 次</em></strong
-            ><small
-              >每次至少间隔 <span id="budget-interval">5</span> 分钟</small
-            >
-          </article>
-          <article>
-            <span>功能连接</span><strong id="module-count">—</strong
-            ><small>一个主体，逐步长出新能力</small>
-          </article>
-        </div>
-        <div class="lower">
-          <article class="panel">
-            <div class="panel-heading">
-              <h3>你始终拥有选择</h3>
-              <span>陪伴原则</span>
-            </div>
-            <div class="principle">
-              <span>01</span>
-              <div>
-                <b>想安静时，就安静</b>
-                <p>默认关闭主动开口，静默设置跨重启保留。</p>
-              </div>
-            </div>
-            <div class="principle">
-              <span>02</span>
-              <div>
-                <b>每次倾听，都先征求同意</b>
-                <p>当前版本不申请麦克风，也不会录音。</p>
-              </div>
-            </div>
-          </article>
-          <article class="panel roadmap">
-            <span class="eyebrow">GROWING SLOWLY</span>
-            <h3>问问正在慢慢长大</h3>
-            <p>从桌宠打开聊天，或在工作台管理已保存的记忆。</p>
-            <button data-view="modules">查看模块进度 →</button>
-          </article>
+        <div class="controls">
+          <h1>陪伴方式</h1>
+          <label class="row" data-icon="monitor"
+            >显示桌宠<input type="checkbox" role="switch" id="pet-toggle"
+          /></label>
+          <label class="row" data-icon="activity"
+            ><span>桌宠动作<small data-motion-summary></small></span
+            ><select data-motion aria-label="选择桌宠动作"></select
+          ></label>
+          <label class="row" data-icon="message-circle"
+            ><span>主动邀请<small id="home-reason"></small></span
+            ><input id="proactive" type="checkbox" role="switch"
+          /></label>
+          <button data-view="rhythm" class="link">调整陪伴规则 →</button>
         </div>
       </section>
-      <section id="modules" class="view" hidden>
-        <p class="section-intro">
-          各功能通过统一契约接入；启停不会影响其他模块。
-        </p>
-        <article class="panel">
-          <h3>自主行动条件检查</h3>
-          <p>检查当前规则及系统空闲时间，仅评估，不弹出邀请、不扣预算。</p>
-          <p id="autonomy-saved"></p>
-          <button id="autonomy-check">检查当前陪伴条件</button>
-          <button id="autonomy-simulate">模拟空闲 5 分钟</button>
-          <p id="autonomy-result" role="status" aria-live="polite"></p>
-        </article>
-        <div id="module-list" class="module-grid"></div>
-        <article class="panel">
-          <h3>待接入能力</h3>
-          <p>对话回赠 · 知乎检索</p>
-          <p>开启主动开口后，满足条件时，问问可请求模型决定是否邀请。</p>
-        </article>
+      <section id="rhythm" class="view" hidden>
+        <h1>陪伴规则</h1>
+        <div class="split">
+          <div class="motion">
+            <h2 data-icon="activity">桌宠动作</h2>
+            <select data-motion aria-label="选择桌宠动作"></select>
+            <small data-motion-summary></small><small id="planner"></small>
+            <label class="row"
+              >减少动态效果<input
+                type="checkbox"
+                role="switch"
+                id="reduce" /></label
+            ><img src="wenwen.png" alt="" />
+          </div>
+          <form id="settings-form">
+            <label class="row" data-icon="message-circle"
+              >主动邀请<input
+                type="checkbox"
+                role="switch"
+                name="proactiveEnabled"
+            /></label>
+            <div id="rule-reason" class="notice"></div>
+            <label class="row" data-icon="calendar-days"
+              >每日上限<span
+                ><input
+                  type="number"
+                  name="dailyLimit"
+                  min="0"
+                  max="24"
+                  required
+                />
+                次</span
+              ></label
+            >
+            <label class="row" data-icon="clock"
+              >最短间隔<span
+                ><input
+                  type="number"
+                  name="minIntervalMinutes"
+                  min="2"
+                  max="1440"
+                  required
+                />
+                分钟</span
+              ></label
+            >
+            <div class="row" data-icon="moon">
+              静默时段<span
+                ><select name="quietStart" aria-label="静默开始"></select>
+                至
+                <select name="quietEnd" aria-label="静默结束"></select
+              ></span>
+            </div>
+            <small>按本机时间计算，起止相同表示全天静默。</small>
+            <div class="line">
+              <button class="link" id="silent" type="button">
+                今天保持安静</button
+              ><button class="link" id="unsilent" type="button" hidden>
+                取消今日静默</button
+              ><button class="link" id="active-rhythm" type="button">
+                填入活跃频率
+              </button>
+            </div>
+            <footer>
+              <span id="dirty"></span
+              ><button type="button" id="reset">还原修改</button
+              ><button type="submit" class="primary">保存规则</button>
+            </footer>
+          </form>
+        </div>
+      </section>
+      <section id="memory" class="view inset" hidden>
+        <div class="line">
+          <h1>记忆</h1>
+          <button
+            class="link"
+            id="memory-refresh"
+            aria-label="刷新记忆"
+            data-icon="refresh-cw"
+          ></button
+          ><button class="link" id="memory-import">从旧版导入</button
+          ><button id="memory-add" class="primary">新增记忆</button>
+        </div>
+        <p>保存在本机。只有允许使用的条目才可能发送给模型。</p>
+        <div id="library">
+          <div id="memory-list" aria-label="记忆列表"></div>
+          <div id="memory-detail"></div>
+        </div>
+        <div id="memory-empty" hidden>
+          <span data-icon="bookmark"></span>
+          <h2>还没有保存记忆</h2>
+          <p>聊天时点「记住」，也可以手动新增。</p>
+        </div>
+        <p role="status" id="memory-status"></p>
       </section>
       <section id="settings" class="view" hidden>
-        <form id="settings-form" class="panel settings-panel">
-          <h2>让陪伴适合你的节奏</h2>
-          <label class="switch-row"
-            ><span
-              ><b>允许主动开口</b
-              ><small
-                >允许问问在合适的时候打招呼、邀请聊天或互动，频率由下方设置控制。</small
-              ></span
-            ><input type="checkbox" name="proactiveEnabled"
-          /></label>
-          <div class="form-grid">
-            <label
-              >每日最多打扰次数<input
-                name="dailyLimit"
-                type="number"
-                min="0"
-                max="24"
-                required /></label
-            ><label
-              >最小间隔（分钟）<input
-                name="minIntervalMinutes"
-                type="number"
-                min="2"
-                max="1440"
-                required /></label
-            ><label
-              >静默开始（小时）<input
-                name="quietStart"
-                type="number"
-                min="0"
-                max="23"
-                required /></label
-            ><label
-              >静默结束（小时）<input
-                name="quietEnd"
-                type="number"
-                min="0"
-                max="23"
-                required
-            /></label>
+        <aside>
+          <button data-pane="model" data-icon="plug">模型连接</button
+          ><button data-pane="privacy" data-icon="shield-check">
+            数据与隐私</button
+          ><button data-pane="modules" data-icon="layout-grid">功能模块</button
+          ><small class="version"></small>
+        </aside>
+        <section class="pane" id="model" aria-label="模型设置">
+          <h1>模型连接</h1>
+          <div class="tabs">
+            <button id="builtin">内置服务</button
+            ><button id="custom">自定义模型</button>
           </div>
-          <p>相同开始与结束时间表示全天静默。按电脑本地日期计算每日预算。</p>
-          <div class="actions">
-            <button id="active-rhythm" type="button">
-              填入活跃频率（5 分钟 / 每天 10 次）
-            </button>
-            <button class="primary" type="submit">保存设置</button
-            ><button id="silent" type="button">今天保持安静</button
-            ><button id="unsilent" type="button">取消今日静默</button>
+          <p id="connection"></p>
+          <div id="builtin-info">
+            <div class="row" data-icon="message-circle">
+              <span
+                >文字聊天<small
+                  >文字和必要上下文会发送给内置服务及模型供应商。</small
+                ></span
+              >
+            </div>
+            <div class="row" data-icon="mic">
+              <span>语音<small>本机转写，原始录音不上传。</small></span>
+            </div>
+            <div class="row" data-icon="layers">
+              <span
+                >服务额度<small>AI 动作和主动邀请共用请求额度。</small></span
+              >
+            </div>
+            <button data-pane="privacy" class="link">查看数据与隐私 →</button>
           </div>
-        </form>
-        <article class="panel">
-          <h3>数据留在软件目录</h3>
-          <p id="data-path"></p>
-          <p>
-            设置、规则状态和不含对话正文的审计日志保存在本地；模型对话会发送至你配置的服务。
-          </p>
-        </article>
-        <details class="panel" id="zhihu-check">
-          <summary>知乎检索 · 测试连接</summary>
-          <p>
-            仅向知乎发送示例主题「阳台薄荷怎么养」，最多返回三条来源。点击结果标题可打开原文。
-          </p>
-          <button id="zhihu-start" type="button">同意检索此主题</button>
-          <button id="zhihu-stop" type="button" hidden>取消检索</button>
-          <p role="status" aria-live="polite"></p>
-          <ul></ul>
-        </details>
-      </section>
-      <section class="panel" aria-label="模型设置">
-        <h2>模型连接</h2>
-        <p>
-          文字、语音转写和必要的近期对话将发送至问问内置服务及模型供应商；原始录音不上传。使用自定义模型时，文字直接发往该接口。
-        </p>
-        <details>
-          <summary>高级设置 · 自定义模型</summary>
-          <form id="model-form">
+          <form id="model-form" hidden>
+            <small
+              >保存会清空本次聊天。之后文字与必要上下文直接发给所填接口。</small
+            >
             <label
-              >接口基础地址（含 /v1）<input
+              >接口地址<input
                 name="baseUrl"
                 type="url"
-                placeholder="https://api.example.com/v1"
+                placeholder="https://example.com/v1"
                 required
             /></label>
             <label
-              >模型名称<input name="model" required maxlength="200"
+              >模型名称<input name="model" maxlength="200" required
             /></label>
             <label
               >API 密钥<input
@@ -245,59 +211,73 @@
                 autocomplete="off"
                 maxlength="4096"
             /></label>
-            <p>
-              每次保存请重新填写密钥；留空会清除已保存密钥。本机免密服务可留空。
-            </p>
-            <button type="submit">保存模型连接</button>
-            <button type="button" id="use-builtin">
-              清除自定义连接，使用内置服务
-            </button>
+            <small>保存时留空会清除原密钥。本机免密接口可留空。</small>
+            <button class="primary" type="submit">保存连接</button>
           </form>
-        </details>
+          <button id="use-builtin" class="link">恢复内置服务</button>
+        </section>
+        <section id="privacy" class="pane" hidden>
+          <h1>数据与隐私</h1>
+          <div class="row" data-icon="folder">
+            <span
+              >本机存储<small>设置和记忆保存在软件目录的 runtime 文件夹。</small
+              ><small id="data-path"></small></span
+            ><button data-view="memory" class="link">管理记忆</button>
+          </div>
+          <div class="row" data-icon="message-circle">
+            <span
+              >文字聊天<small
+                >文字与必要上下文发送至当前服务。退出应用会清除本机本次聊天记录。</small
+              ></span
+            >
+          </div>
+          <div class="row" data-icon="mic">
+            <span
+              >按住说话<small
+                >使用麦克风，在本机转写。只发送文字，原始录音不上传。</small
+              ></span
+            >
+          </div>
+          <div class="row" data-icon="activity">
+            <span
+              >AI 自主动作<small>动作请求只提供当前小时和姿势。</small></span
+            >
+          </div>
+          <button class="link" data-pane="model">查看模型连接 →</button>
+        </section>
+        <section id="modules" class="pane" hidden>
+          <h1>功能模块</h1>
+          <p id="dependency" class="notice"></p>
+          <div id="module-list"></div>
+          <button data-pane="advanced" class="link">高级检查 →</button>
+          <details>
+            <summary>查看模块版本与示例</summary>
+            <div id="versions"></div>
+          </details>
+        </section>
+        <section id="advanced" class="pane" hidden>
+          <button data-pane="modules" class="link">← 返回功能模块</button>
+          <h1>高级检查</h1>
+          <h2>主动邀请条件</h2>
+          <small>只检查条件，不发送邀请，也不计入次数。</small>
+          <p id="autonomy-saved"></p>
+          <button id="autonomy-check">检查当前条件</button>
+          <button id="autonomy-simulate">模拟空闲 5 分钟</button>
+          <p id="autonomy-result" role="status"></p>
+          <details id="zhihu-check">
+            <summary>知乎连接测试</summary>
+            <p>同意后向知乎发送示例主题，最多返回三条来源。</p>
+            <p class="notice">阳台薄荷怎么养</p>
+            <button class="primary" id="zhihu-start">同意检索此主题</button
+            ><button id="zhihu-stop" hidden>取消检索</button>
+            <p role="status"></p>
+            <ul></ul>
+          </details>
+        </section>
       </section>
-      <section class="panel" aria-label="记忆管理">
-        <h2>记忆管理</h2>
-        <p>记忆保存在本机。勾选允许后，聊天时才会将相关记忆发给模型。</p>
-        <button id="memory-add">新增记忆</button>
-        <button id="memory-import">从旧版导入</button>
-        <button id="memory-refresh">刷新列表</button>
-        <div id="memory-list"></div>
-        <p id="memory-status" role="status"></p>
-      </section>
-      <footer>
-        <span>安静陪伴，不催促，也不打扰。</span
-        ><span id="save-status" role="status" aria-live="polite"
-          >主体已连接</span
-        >
-      </footer>
     </main>
-    <dialog id="memory-editor">
-      <form id="memory-fields">
-        <h2>保存记忆</h2>
-        <label
-          >记住什么<textarea name="content" required maxlength="500"></textarea>
-        </label>
-        <label>保存原因<input name="reason" required maxlength="160" /></label>
-        <label
-          >层级<select name="level">
-            <option>工作</option>
-            <option>情景</option>
-            <option selected>语义</option>
-            <option>核心</option>
-          </select></label
-        >
-        <label
-          >到期日（当天结束后休眠）<input type="date" name="expiry"
-        /></label>
-        <label><input type="checkbox" name="pinned" />钉住</label>
-        <label
-          ><input type="checkbox" name="allowed" />允许聊天时发送给模型</label
-        >
-        <p role="status" id="memory-error"></p>
-        <button type="button" id="memory-cancel">取消</button
-        ><button type="submit">保存记忆</button>
-      </form>
-    </dialog>
+    <div id="save-status" role="status"></div>
+    <script src="ui.js"></script>
     <script src="zhihu-check.js"></script>
     <script src="memory-ui.js"></script>
     <script src="invitation-ui.js"></script>

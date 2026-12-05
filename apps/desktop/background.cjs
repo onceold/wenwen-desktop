@@ -9,6 +9,7 @@ class BackgroundRuntime {
     icon,
     isQuitting,
     onChange = () => {},
+    onBackground = () => {},
   }) {
     Object.assign(this, {
       app,
@@ -19,6 +20,7 @@ class BackgroundRuntime {
       icon,
       isQuitting,
       onChange,
+      onBackground,
     });
     this.tray = null;
     this.closeHandler = (event) => {
@@ -35,11 +37,6 @@ class BackgroundRuntime {
     this.menu = this.Menu.buildFromTemplate([
       { id: "show-main", label: "打开工作台", click: () => this.showMain() },
       {
-        id: "background",
-        label: "转入后台（隐藏全部窗口）",
-        click: () => this.hideAll(),
-      },
-      {
         id: "show-pet",
         label: "显示桌宠",
         click: () => {
@@ -55,10 +52,25 @@ class BackgroundRuntime {
           this.onChange();
         },
       },
+      {
+        id: "background",
+        label: "转入后台（隐藏全部窗口）",
+        click: () => this.hideAll(),
+      },
       { type: "separator" },
       { id: "quit", label: "退出问问", click: () => this.app.quit() },
     ]);
+    const update = () => {
+      if (!this.tray || !this.pet.isVisible || !this.menu.getMenuItemById)
+        return;
+      this.menu.getMenuItemById("show-pet").visible = !this.pet.isVisible();
+      this.menu.getMenuItemById("hide-pet").visible = this.pet.isVisible();
+      this.tray.setContextMenu(this.menu);
+    };
+    this.pet.on?.("show", update);
+    this.pet.on?.("hide", update);
     this.tray.setContextMenu(this.menu);
+    update();
     this.tray.on("double-click", () => this.showMain());
     this.main.on("close", this.closeHandler);
   }
@@ -70,6 +82,7 @@ class BackgroundRuntime {
     this.onChange();
   }
   hideAll() {
+    this.onBackground();
     if (!this.main.isDestroyed()) this.main.hide();
     if (!this.pet.isDestroyed()) this.pet.hide();
     this.onChange();

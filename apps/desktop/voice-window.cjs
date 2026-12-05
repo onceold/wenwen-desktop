@@ -85,23 +85,19 @@ function createVoiceHost(send) {
     if (action === "close") close();
     return false;
   });
+  let outside = false;
   function open(parent) {
     if (!parent.isVisible() || parent.isMinimized()) return;
     if (view) close();
+    outside = false;
     const bounds = parent.getBounds();
     const area = require("electron").screen.getDisplayMatching(bounds).workArea;
     const child = new BrowserWindow({
       parent,
       frame: false,
       focusable: true,
-      x:
-        bounds.x + bounds.width + 240 <= area.x + area.width
-          ? bounds.x + bounds.width
-          : Math.max(area.x, bounds.x - 240),
-      y: Math.max(area.y, Math.min(bounds.y, area.y + area.height - 160)),
+      ...require("./placement.cjs").beside(bounds, area, 288, 196, 0),
       alwaysOnTop: true,
-      width: 240,
-      height: 160,
       resizable: false,
       show: false,
       title: "限时录音",
@@ -130,6 +126,7 @@ function createVoiceHost(send) {
     child.once("ready-to-show", () => {
       if (view === child && parent.isVisible() && !parent.isMinimized()) {
         child.showInactive();
+        child.webContents.send("voice:outside", outside);
         child.webContents.send("voice:start");
       } else if (view === child) close();
     });
@@ -152,6 +149,15 @@ function createVoiceHost(send) {
     if (!visible() || !lease.used) close();
     else view.webContents.send("voice:release");
   }
-  return { open, close, release, isOpen: () => !!view };
+  return {
+    open,
+    close,
+    release,
+    outside(value) {
+      outside = value;
+      view?.webContents.send("voice:outside", value);
+    },
+    isOpen: () => !!view,
+  };
 }
 module.exports = { createVoiceHost };

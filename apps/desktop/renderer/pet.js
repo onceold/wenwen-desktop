@@ -1,6 +1,13 @@
 const renderInvitation = invitationControls(document.querySelector("#bubble"));
 function render(s) {
   const state = s.petState;
+  if (s.toolsPage !== undefined)
+    document
+      .querySelector("#tools-toggle")
+      .setAttribute(
+        "aria-expanded",
+        String(!!s.toolsPage || !document.querySelector("#pet-tools").hidden),
+      );
   wenwenMotion.before(
     state.mode,
     s.petAir,
@@ -117,7 +124,10 @@ const systemMotion = matchMedia("(prefers-reduced-motion: reduce)");
 function syncMotionBlock() {
   const still =
     systemMotion.matches || document.querySelector("#motion").checked;
-  window.treehole.command("pet-reduced-motion", still);
+  window.treehole.command(
+    "pet-reduced-motion",
+    document.querySelector("#motion").checked,
+  );
   window.treehole.command(
     "pet-motion-blocked",
     still ||
@@ -298,7 +308,18 @@ function setToolsOpen(open) {
       .setAttribute("aria-expanded", "false");
   }
 }
-toolsToggle.onclick = () => setToolsOpen(toolsPanel.hidden);
+window.treehole.onRepeat?.((mode) => expressiveActions.replay(mode));
+window.treehole.onReduce?.((value) => {
+  const box = document.querySelector("#motion");
+  box.checked = value;
+  box.dispatchEvent(new Event("change"));
+});
+toolsToggle.onclick = async () => {
+  if (!window.treehole.onReduce || !toolsPanel.hidden)
+    return setToolsOpen(toolsPanel.hidden);
+  const r = await window.treehole.command("tools", "toggle");
+  if (!r.ok) setToolsOpen(true);
+};
 document.addEventListener("pointerdown", (e) => {
   if (!e.target.closest("#tools-toggle, #pet-tools, #actions-panel"))
     setToolsOpen(false);

@@ -4,15 +4,15 @@
     <meta charset="UTF-8" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'self'; style-src 'self'; worker-src 'self'; frame-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; worker-src 'self'; frame-src 'none'; base-uri 'none'; form-action 'none'"
     />
     <title>限时录音</title>
-    <link rel="stylesheet" href="chat.css" />
+    <link rel="stylesheet" href="ui.css" />
     <link rel="stylesheet" href="voice.css" />
   </head>
   <body>
     <header>
-      <strong>限时录音</strong
+      <strong>按住说话</strong
       ><button
         type="button"
         id="close"
@@ -22,8 +22,9 @@
         ×
       </button>
     </header>
+    <img id="symbol" src="icons/mic.svg" alt="" />
     <p id="state" role="status">正在准备麦克风…</p>
-    <small>松开将转写文字发送给模型，录音不上传 · 移出取消</small>
+    <small>松开发送文字，移出后松开取消。录音不上传。</small>
     <script src="voice.js"></script>
   </body>
 </html>

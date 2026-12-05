@@ -85,11 +85,37 @@ module.exports = async ({
     assert.equal(pixels[3], 0, "桌宠窗口左上角必须完全透明");
     assert.equal(pixels[pixels.length - 1], 0, "桌宠窗口右下角必须完全透明");
     const run = (code) => main.webContents.executeJavaScript(code);
-    const opened = await pet.webContents.executeJavaScript(
-      `document.querySelector('#tools-toggle').click(); document.querySelector('#chat-open').click(); true`,
-    );
-    assert.equal(opened, true);
-    await new Promise((r) => setTimeout(r, 400));
+    const popup = async () => {
+      await pet.webContents.executeJavaScript(
+        "window.treehole.command('tools','menu')",
+      );
+      for (let i = 0; i < 100; i++) {
+        const w = require("electron")
+          .BrowserWindow.getAllWindows()
+          .find(
+            (w) =>
+              w.getTitle() === "问问菜单" &&
+              w.isVisible() &&
+              !w.webContents.isLoading(),
+          );
+        if (w) return w;
+        await new Promise((r) => setTimeout(r, 40));
+      }
+      throw Error("菜单未显示");
+    };
+    const tools = await popup();
+    const toolJs = (code) => tools.webContents.executeJavaScript(code);
+    const capture = async (w, id) => {
+      await new Promise((r) => setTimeout(r, 140));
+      fs.writeFileSync(
+        path.join(out, id + ".png"),
+        (await w.webContents.capturePage()).toPNG(),
+      );
+    };
+    await capture(tools, "menu");
+    assert.equal((await toolJs("treehole.command('memory-list')")).ok, false);
+    await toolJs("document.querySelector('#chat-open').click()");
+    await new Promise((r) => setTimeout(r, 220));
     const chatWindow = require("electron")
       .BrowserWindow.getAllWindows()
       .find((w) => w.getTitle() === "和问问聊聊");
@@ -133,13 +159,12 @@ module.exports = async ({
       false,
     );
     pet.showInactive();
-    const openedVoice = await pet.webContents.executeJavaScript(
-      "window.treehole.command('voice-open')",
-    );
+    await popup();
+    const openedVoice = await toolJs("window.treehole.command('voice-open')");
     assert.ok(openedVoice.ok);
     const voice = require("electron")
       .BrowserWindow.getAllWindows()
-      .find((window) => window.getParentWindow() === pet);
+      .find((window) => window.getParentWindow() === tools);
     assert.ok(voice);
     if (!voice.isVisible())
       await new Promise((resolve) => voice.once("show", resolve));
@@ -154,6 +179,14 @@ module.exports = async ({
       await new Promise((resolve) => setTimeout(resolve, 100));
     }
     assert.match(voiceState, /正在录音/);
+    await capture(voice, "voice");
+    assert.ok((await toolJs("treehole.command('voice-outside',true)")).ok);
+    await new Promise((r) => setTimeout(r, 350));
+    assert.match(
+      await inVoice("document.querySelector('#state').textContent"),
+      /取消/,
+    );
+    await toolJs("treehole.command('voice-outside',false)");
     if (process.argv.includes("--voice-timeout-smoke")) {
       await new Promise((resolve, reject) => {
         const limit = setTimeout(() => reject(Error("录音超时未停止")), 62000);
@@ -164,21 +197,17 @@ module.exports = async ({
       });
     } else if (backgroundStart) {
       const shut = new Promise((resolve) => voice.once("closed", resolve));
-      await pet.webContents.executeJavaScript(
-        "window.treehole.command('voice-cancel')",
-      );
+      await toolJs("window.treehole.command('voice-cancel')");
       await shut;
     } else {
-      await pet.webContents.executeJavaScript(
-        "window.treehole.command('voice-release')",
-      );
+      await toolJs("window.treehole.command('voice-release')");
       let result;
       for (let attempt = 0; attempt < 150; attempt++) {
         result = await inVoice("document.querySelector('#state').textContent");
-        if (/未识别到语音|尚未连接问问内置服务/.test(result)) break;
+        if (/未识别到语音|测试录音已转写，未发送/.test(result)) break;
         await new Promise((resolve) => setTimeout(resolve, 100));
       }
-      assert.match(result, /未识别到语音|尚未连接问问内置服务/);
+      assert.match(result, /未识别到语音|测试录音已转写，未发送/);
       const closed = new Promise((resolve) => voice.once("closed", resolve));
       const point = await inVoice(
         "(()=>{const r=document.querySelector('#close').getBoundingClientRect();return {x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)}})()",
@@ -198,6 +227,9 @@ module.exports = async ({
       ]);
     }
     assert.equal(voice.isDestroyed(), true);
+    await pet.webContents.executeJavaScript(
+      "treehole.command('tools','close')",
+    );
     const saved = await chatWindow.webContents.executeJavaScript(
       `window.treehole.command("memory-save",{content:"冒烟记忆",level:"工作",reason:"验证",pinned:false,allowed:false,expires:null})`,
     );
@@ -332,44 +364,26 @@ module.exports = async ({
       pet.webContents.executeJavaScript(
         `window.treehole.command(${JSON.stringify(name)},${JSON.stringify(value)})`,
       );
-    const menuCheck = await pet.webContents.executeJavaScript(`(()=>{
-      const toggle=document.querySelector('#tools-toggle'), panel=document.querySelector('#pet-tools');
-      if(!panel.hidden)toggle.click();
-      const collapsed=getComputedStyle(panel).display==='none';
-      toggle.click();const expanded=!panel.hidden&&toggle.getAttribute('aria-expanded')==='true';
-      const gap=document.querySelector('.pet-motion').getBoundingClientRect().top-document.querySelector('#actions-toggle').getBoundingClientRect().bottom;
-      document.querySelector('#actions-toggle').click();
-      toggle.click();const childrenClosed=document.querySelector('#actions-panel').hidden;
-      toggle.click();document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}));
-      const escapeClosed=panel.hidden;
-      toggle.click();const r=toggle.getBoundingClientRect();
-      return {collapsed,expanded,childrenClosed,escapeClosed,x:r.x,y:r.y,gap};
-    })()`);
-    assert.ok(
-      menuCheck.collapsed &&
-        Math.abs(menuCheck.gap - 4) < 1 &&
-        menuCheck.expanded &&
-        menuCheck.childrenClosed &&
-        menuCheck.escapeClosed,
-    );
-    assert.ok(
-      menuCheck.x >= 0 &&
-        menuCheck.x < 40 &&
-        menuCheck.y >= 45 &&
-        menuCheck.y < 85,
-    );
-    const toolRects = await pet.webContents.executeJavaScript(
-      `Array.from(document.querySelector('.pet-tools').children).filter(e=>getComputedStyle(e).display!=='none').map(e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,right:r.right,bottom:r.bottom}})`,
-    );
-    assert.ok(
-      toolRects.every(
-        (r, i) =>
-          Math.abs(r.x - toolRects[0].x) < 3 &&
-          r.right <= 230 &&
-          r.bottom <= 270 &&
-          (i === 0 || r.y >= toolRects[i - 1].bottom),
+    await popup();
+    await toolJs("document.querySelector('#actions-toggle').click()");
+    await capture(tools, "actions");
+    assert.equal(
+      await toolJs(
+        "document.querySelector('#menu').hidden && !document.querySelector('#actions').hidden && document.querySelectorAll('[data-pet-action]').length===13",
       ),
+      true,
     );
+    assert.equal(
+      await toolJs(
+        "document.body.scrollWidth<=innerWidth && document.body.scrollHeight<=innerHeight+1",
+      ),
+      true,
+    );
+    await toolJs(
+      "document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'}))",
+    );
+    await new Promise((r) => setTimeout(r, 120));
+    assert.equal(tools.isVisible(), false);
     const systemStill = await pet.webContents.executeJavaScript(
       "matchMedia('(prefers-reduced-motion: reduce)').matches",
     );
@@ -691,7 +705,7 @@ module.exports = async ({
     );
     await run(`window.treehole.command('module',{id:'autonomy',enabled:true})`);
     await run(
-      `document.querySelector('[data-view="modules"]').click(); document.querySelector('#autonomy-check').click()`,
+      `document.querySelector('[data-pane="advanced"]').click(); document.querySelector('#autonomy-check').click()`,
     );
     await new Promise((resolve) => setTimeout(resolve, 100));
     assert.match(
@@ -707,6 +721,55 @@ module.exports = async ({
     main.restore();
     main.show();
     main.focus();
+    await run(
+      "document.querySelector('[data-view=rhythm]').click();document.querySelector('#reduce').click()",
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(
+      await pet.webContents.executeJavaScript(
+        "document.querySelector('#motion').checked",
+      ),
+      true,
+    );
+    await run("document.querySelector('#reduce').click()");
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(
+      await pet.webContents.executeJavaScript(
+        "document.querySelector('#motion').checked",
+      ),
+      false,
+    );
+    const native = main.getBounds();
+    for (const size of [
+      [980, 700],
+      [1180, 820],
+    ]) {
+      main.setSize(...size);
+      for (const key of [
+        "home",
+        "rhythm",
+        "memory",
+        "settings",
+        "model",
+        "privacy",
+        "modules",
+        "advanced",
+      ]) {
+        await run(
+          `document.querySelector('[data-view=${key}], [data-pane=${key}]').click()`,
+        );
+        assert.ok(
+          await run(
+            "document.querySelector('main').scrollWidth<=document.querySelector('main').clientWidth+2",
+          ),
+          key,
+        );
+        if (size[0] === 1180 || key === "rhythm")
+          await capture(main, key + size[0]);
+      }
+    }
+    main.setBounds(native);
+    await run("document.querySelector('nav [data-view=home]').click()");
     await require("./zhihu-smoke.cjs")(main);
     await new Promise((resolve) => setTimeout(resolve, 1000));
     fs.writeFileSync(

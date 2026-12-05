@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self';connect-src 'none'"
+    />
+    <title>问问菜单</title>
+    <link rel="stylesheet" href="ui.css" />
+    <link rel="stylesheet" href="tools.css" />
+  </head>
+  <body>
+    <div id="menu">
+      <button data-icon="message-circle" id="chat-open">聊天</button>
+      <button
+        data-icon="mic"
+        id="voice-hold"
+        title="麦克风录音在本机转写，松开发送文字，移出后松开取消"
+      >
+        按住说话
+      </button>
+      <button id="actions-toggle" data-icon="activity">动作　›</button
+      ><button id="open" data-icon="layout-grid">工作台</button>
+      <small>本机录音转写，松开发送文字</small>
+    </div>
+    <section id="actions" hidden>
+      <button id="back" class="link" data-icon="chevron-left">桌宠动作</button>
+      <div id="choice"></div>
+      <small id="hint"></small>
+      <div class="line"><b>手动动作</b><small>选择后会关闭 AI 自主</small></div>
+      <div id="moves"></div>
+      <div id="objects"></div>
+      <label class="row"
+        >减少动态效果<input type="checkbox" role="switch" id="motion"
+      /></label>
+    </section>
+    <small role="alert" id="failure"></small>
+    <script src="ui.js"></script>
+    <script src="tools.js"></script>
+  </body>
+</html>

@@ -6,18 +6,26 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'self';script-src 'self';style-src 'self';connect-src 'none'"
     />
+    <link rel="stylesheet" href="ui.css" />
     <title>和问问聊聊</title>
     <link rel="stylesheet" href="chat.css" />
     <link rel="stylesheet" href="memory.css" />
   </head>
   <body>
-    <header>
-      <div>
-        <h1>问问</h1>
-        <p>我在这里，慢慢说。</p>
-      </div>
-      <button id="settings">模型设置</button>
+    <header class="bar">
+      <strong><img src="wenwen.png" alt="" />问问</strong
+      ><button id="finish" class="link">结束聊天</button
+      ><button
+        id="more"
+        popovertarget="menu"
+        aria-label="更多"
+        data-icon="ellipsis"
+      ></button>
     </header>
+    <div popover id="menu">
+      <button id="settings">模型设置</button
+      ><button id="clear">清空对话</button>
+    </div>
     <div id="messages" role="log" aria-label="与问问的对话">
       <p class="empty">今天有什么想聊的？</p>
     </div>
@@ -26,59 +34,38 @@
       <button id="revoke" type="button">撤销回访</button>
     </div>
     <p id="status" role="status" aria-live="polite"></p>
+    <div id="recovery" hidden>
+      <button class="link" id="retry">重试</button
+      ><button class="link" id="configure">模型设置</button>
+    </div>
     <form id="form">
-      <label for="input">对问问说</label
-      ><textarea
+      <textarea
         id="input"
-        rows="3"
+        autofocus
+        aria-label="对问问说"
+        rows="2"
         maxlength="2000"
-        placeholder="输入消息，或问「知乎上怎么养薄荷？」"
         required
+        placeholder="对问问说…"
       ></textarea>
-      <div class="actions">
-        <button type="button" id="finish">结束聊天</button
-        ><button type="button" id="clear">清空</button
-        ><button type="button" id="stop">停止</button
-        ><button type="submit" id="send">发送</button>
+      <div class="line">
+        <small>Enter 发送 · Shift + Enter 换行</small
+        ><button class="primary" type="button" id="stop" hidden>停止</button
+        ><button class="primary" type="submit" id="send">发送</button>
       </div>
-      <small>Enter 发送 · Shift + Enter 换行</small>
     </form>
     <dialog id="closing" aria-labelledby="closing-title">
-      <h2 id="closing-title">这次就聊到这里？</h2>
+      <h2 id="closing-title">结束本次聊天？</h2>
       <p id="closing-copy"></p>
       <p id="followup-hint"></p>
       <p id="closing-error" role="alert"></p>
-      <button type="button" id="finish-only" autofocus>结束本次聊天</button>
-      <button type="button" id="finish-followup">结束，明天问候我一次</button>
+      <button type="button" class="primary" id="finish-only" autofocus>
+        仅结束聊天
+      </button>
+      <button type="button" id="finish-followup">结束，并约明天问候一次</button>
       <button type="button" id="keep-chatting">继续聊</button>
     </dialog>
-    <dialog id="memory-editor">
-      <form id="memory-fields">
-        <h2>保存记忆</h2>
-        <label
-          >记住什么<textarea name="content" required maxlength="500"></textarea>
-        </label>
-        <label>保存原因<input name="reason" required maxlength="160" /></label>
-        <label
-          >层级<select name="level">
-            <option>工作</option>
-            <option>情景</option>
-            <option selected>语义</option>
-            <option>核心</option>
-          </select></label
-        >
-        <label
-          >到期日（当天结束后休眠）<input type="date" name="expiry"
-        /></label>
-        <label><input type="checkbox" name="pinned" />钉住</label>
-        <label
-          ><input type="checkbox" name="allowed" />允许聊天时发送给模型</label
-        >
-        <p role="status" id="memory-error"></p>
-        <button type="button" id="memory-cancel">取消</button
-        ><button type="submit">保存记忆</button>
-      </form>
-    </dialog>
+    <script src="ui.js"></script>
     <script src="memory-ui.js"></script>
     <script src="chat.js"></script>
   </body>

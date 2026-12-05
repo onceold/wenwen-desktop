@@ -44,7 +44,7 @@ module.exports = async function checkZhihu(main) {
   try {
     delete process.env.WENWEN_ZHIHU_ACCESS_SECRET;
     await run(
-      "document.querySelector('[data-view=settings]').click(); document.querySelector('#zhihu-check summary').click()",
+      "document.querySelector('[data-view=settings]').click(); document.querySelector('[data-pane=advanced]').click();document.querySelector('#zhihu-check summary').click()",
     );
     await click("zhihu-start");
     await waitStatus("问问尚未配置知乎检索");

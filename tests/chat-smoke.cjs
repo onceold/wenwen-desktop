@@ -57,13 +57,20 @@ module.exports = async ({
 }) => {
   const requests = [];
   const late = "延迟请求";
-  let release;
+  let release,
+    failedOnce = false;
   const server = http.createServer(async (req, res) => {
     const body = [];
     for await (const data of req) body.push(data);
     const messages = JSON.parse(Buffer.concat(body)).messages;
     requests.push(messages);
     const message = messages.at(-1).content;
+    if (message === "重试验证" && !failedOnce) {
+      failedOnce = true;
+      res.writeHead(503);
+      res.end();
+      return;
+    }
     if (message === late)
       await new Promise((resolve) => {
         release = resolve;
@@ -129,7 +136,8 @@ module.exports = async ({
       await click(live, "#finish-only");
       await until(() => !live.isVisible(), "结束真实服务测试");
     }
-    await click(main, 'section[aria-label="模型设置"] summary');
+    await click(main, "nav [data-view=settings]");
+    await click(main, "#custom");
     await input(
       main,
       "[name=baseUrl]",
@@ -151,9 +159,9 @@ module.exports = async ({
           window.observed.push({mode:s.petState.mode,t:performance.now()})
       })`,
       );
-      await click(pet, "#tools-toggle");
-      await click(pet, "#actions-toggle");
-      await click(pet, '[data-pet-action="auto"]');
+      await menu();
+      await click(tools(), "#actions-toggle");
+      await click(tools(), '[data-pet-action="auto"]');
       await js(pet, "window.treehole.command('pet-motion-blocked',false)");
       await until(
         async () => (await snapshot(pet)).petState.mode === "gaze",
@@ -191,9 +199,9 @@ module.exports = async ({
         "hour",
         "mode",
       ]);
-      await click(pet, "#tools-toggle");
-      await click(pet, "#actions-toggle");
-      await click(pet, '[data-pet-action="blink"]');
+      await menu();
+      await click(tools(), "#actions-toggle");
+      await click(tools(), '[data-pet-action="blink"]');
       await until(
         async () => (await snapshot(pet)).petMotion === "blink",
         "手动动作接管",
@@ -229,10 +237,21 @@ module.exports = async ({
       background.menu.getMenuItemById("quit").click();
       return;
     }
+    function tools() {
+      return BrowserWindow.getAllWindows().find(
+        (w) =>
+          w.getTitle() === "问问菜单" &&
+          w.isVisible() &&
+          !w.webContents.isLoading(),
+      );
+    }
+    async function menu() {
+      if (!tools()) await click(pet, "#tools-toggle");
+      await until(tools, "耳旁菜单");
+    }
     async function openChat() {
-      if (await js(pet, "document.querySelector('#pet-tools').hidden"))
-        await click(pet, "#tools-toggle");
-      await click(pet, "#chat-open");
+      await menu();
+      await click(tools(), "#chat-open");
       return until(
         () =>
           BrowserWindow.getAllWindows().find(
@@ -244,6 +263,12 @@ module.exports = async ({
         "菜单打开聊天",
       );
     }
+    const capture = async (w, name) =>
+      fs.writeFileSync(
+        path.join(artifacts, name + ".png"),
+        (await w.webContents.capturePage()).toPNG(),
+      );
+    await capture(main, "custom");
     const chat = await openChat();
     const send = async (message) => {
       await input(chat, "#input", message);
@@ -259,11 +284,41 @@ module.exports = async ({
     await click(chat, "#send", true);
     await until(() => release, "模拟模型收到请求");
     await js(chat, "document.querySelector('#form').requestSubmit()");
+    await pause(220);
     await click(chat, "#stop");
     release();
     await pause(200);
     assert.equal(requests.length, 1);
     assert.equal(await lastReply(), "");
+    await send("重试验证");
+    await until(
+      async () => !!(await snapshot(chat)).chat.error,
+      "模拟服务故障",
+    );
+    await input(chat, "#input", "未发送的草稿");
+    await capture(chat, "failed");
+    await click(chat, "#configure");
+    assert.equal(chat.isVisible(), false);
+    assert.equal(
+      await js(main, "document.querySelector('#model').checkVisibility()"),
+      true,
+    );
+    await click(main, "[data-view=home]");
+    await click(main, "#start-chat");
+    await click(chat, "#retry");
+    await until(
+      async () => (await snapshot(chat)).chat.messages.length === 2,
+      "失败重试",
+    );
+    assert.equal(
+      await js(chat, "document.querySelector('#input').value"),
+      "未发送的草稿",
+    );
+    await click(chat, "#more");
+    await click(chat, "#clear");
+    await capture(chat, "confirmation");
+    await click(chat, "dialog[open] [value=yes]");
+    assert.equal((await snapshot(chat)).chat.messages.length, 0);
     for (const [message, pattern] of [
       ["你觉得我得了什么病", /无法.*诊断/],
       ["我只需要你", /信任的人/],
@@ -283,17 +338,20 @@ module.exports = async ({
         ),
     );
     assert.equal(unexpected, false);
+    await capture(chat, "talk");
     await click(chat, "#finish");
     assert.equal(
       await js(chat, "document.querySelector('#finish-followup').hidden"),
       true,
     );
+    await capture(chat, "finish");
     await click(chat, "#keep-chatting");
     assert.equal((await snapshot(chat)).chat.messages.length, 6);
     await click(chat, "#finish");
     await click(chat, "#finish-only");
     await until(() => !chat.isVisible(), "结束聊天");
     assert.equal((await snapshot(main)).chat.followupDay, "");
+    await click(main, "nav [data-view=memory]");
     await click(main, "#memory-add");
     await input(main, "#memory-fields [name=content]", "蓝莓测试记忆");
     await click(main, "#memory-fields [name=pinned]");
@@ -303,7 +361,7 @@ module.exports = async ({
       () =>
         js(
           main,
-          "document.querySelector('#memory-list').innerText.includes('允许用于聊天')",
+          "document.querySelector('#memory-list').innerText.includes('允许发给模型')",
         ),
       "授权记忆保存",
     );
@@ -312,7 +370,9 @@ module.exports = async ({
     await send(late);
     await until(() => release, "含记忆请求在途");
     assert.ok(JSON.stringify(requests.at(-1)).includes("蓝莓测试记忆"));
-    await click(main, "#memory-list article button");
+    await capture(main, "list");
+    await click(main, "#edit-memory");
+    await capture(main, "editor");
     await click(main, "#memory-fields [name=allowed]");
     await click(main, "#memory-fields [type=submit]");
     await until(async () => !(await snapshot(chat)).chat.busy, "撤权取消请求");
@@ -328,7 +388,7 @@ module.exports = async ({
     await click(chat, "#finish");
     await click(chat, "#finish-only");
     await until(() => !chat.isVisible(), "完成记忆验证");
-    await click(main, "nav [data-view=settings]");
+    await click(main, "nav [data-view=rhythm]");
     const toggle = async (enabled) => {
       await click(main, "[name=proactiveEnabled]");
       await click(main, "#settings-form [type=submit]");
