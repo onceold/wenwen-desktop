@@ -38,6 +38,26 @@
         </div>
         <span class="pill">● 离线陪伴可用</span>
       </header>
+      <section
+        id="pending-invitation"
+        class="panel"
+        hidden
+        aria-label="问问邀请你聊天"
+      >
+        <p role="status"></p>
+        <div
+          class="invitation-actions"
+          data-invite-actions
+          hidden
+          role="group"
+          aria-label="回复问问的聊天邀请"
+        >
+          <button type="button" class="primary" data-invite="accept">
+            聊聊
+          </button>
+          <button type="button" data-invite="decline">这次不了</button>
+        </div>
+      </section>
       <section id="home" class="view">
         <div class="hero">
           <div class="hero-copy">
@@ -137,7 +157,7 @@
             ><span
               ><b>允许主动开口</b
               ><small
-                >开启后，后续自主行动模块仍须通过主体规则检查。</small
+                >允许问问在合适的时候打招呼、邀请聊天或互动，频率由下方设置控制。</small
               ></span
             ><input type="checkbox" name="proactiveEnabled"
           /></label>
@@ -280,6 +300,7 @@
     </dialog>
     <script src="zhihu-check.js"></script>
     <script src="memory-ui.js"></script>
+    <script src="invitation-ui.js"></script>
     <script src="renderer.js"></script>
   </body>
 </html>

@@ -29,6 +29,7 @@ const {
 const {
   Store,
   ModuleHost,
+  inQuietHours,
   checkAction,
   dayOf,
   EventEmitter,
@@ -122,20 +123,26 @@ const {
 } = require("../../packages/core-services/playful-pet.cjs");
 const playful = new PlayfulPet();
 let caughtRunning = false;
-let chatInviteUntil = 0;
 let restUntil = 0;
 function interruptPlay() {
   const waiting = playful.round?.phase === "waiting";
   playful.round = null;
   caughtRunning = false;
   restUntil = 0;
-  chatInviteUntil = 0;
+  if (chat?.isInvitation) chat.cancel();
+  petState.clearInvitation();
   if (waiting) petState.say("", 0);
 }
-function ignoredInvite() {
-  if (store.state.usage.day === dayOf(new Date())) {
-    store.state.usage.ignored++;
+function recordInviteOutcome(ignored) {
+  const usage = store.state.usage;
+  // A response breaks a streak of one. Two misses pause invitations for the day.
+  if (!ignored && usage.ignored !== 1) return;
+  usage.ignored = ignored ? usage.ignored + 1 : 0;
+  try {
     store.save();
+  } catch (error) {
+    // Keep the current session's count, including on the next successful save.
+    console.error("邀请回应暂未保存", error.code || error.name);
   }
 }
 let dragging = null;
@@ -158,6 +165,7 @@ const presence = new PresenceCycle((input) => host.evaluate("autonomy", input));
 const html = (name) => path.join(__dirname, "renderer", name + ".html");
 function snapshot(recipient) {
   const now = new Date();
+  const petSnapshot = petState.get();
   return {
     chat: chat
       ? {
@@ -182,8 +190,9 @@ function snapshot(recipient) {
             ignored: 0,
           },
     modules: host.list(),
-    bubble: petState.get().text,
-    petState: petState.get(),
+    invitation: petSnapshot.text ? petState.invitation : null,
+    bubble: petSnapshot.text,
+    petState: petSnapshot,
     petTravel: travel,
     guessId: playful.round?.phase === "waiting" ? playful.round.id : null,
     petAir: air,
@@ -289,7 +298,12 @@ function submit(id, c, followup = false, now = new Date()) {
   if (result.allowed && !["nothing", "idle_animation"].includes(c.action)) {
     if (!store.recordInterruption(now, followup))
       return { allowed: false, reason: "回访约定已失效" };
-    petState.say(c.text || "要不要站起来活动一下？");
+    const kind = followup
+      ? "followup"
+      : id === "chat-invitation"
+        ? "chat"
+        : null;
+    petState.say(c.text || "要不要站起来活动一下？", 8000, kind);
     publish();
   }
   return result;
@@ -307,8 +321,7 @@ function sendConversation(payload) {
     throw Error("此版本尚未连接问问内置服务");
   interruptPlay();
   lastConversationAt = Date.now();
-  store.state.usage.ignored = 0;
-  store.save();
+  recordInviteOutcome(false);
   if (intent) {
     void chat.replyZhihu(payload, intent);
     return;
@@ -464,9 +477,12 @@ async function start() {
   });
   travelTick = setInterval(() => {
     const now = Date.now();
-    if (chatInviteUntil && now >= chatInviteUntil) {
-      chatInviteUntil = 0;
-      ignoredInvite();
+    if (petState.invitation && inQuietHours(store.state.settings)) {
+      petState.clearInvitation();
+    } else if (petState.invitation && now >= petState.until) {
+      playful.lastOutcome = "聊天邀请未回应";
+      recordInviteOutcome(true);
+      petState.clearInvitation();
     }
     if (playful.round) {
       const r = playful.round;
@@ -489,7 +505,7 @@ async function start() {
       } else {
         const step = playful.step(now);
         if (step?.timeout) {
-          ignoredInvite();
+          recordInviteOutcome(true);
           petState.say("", 0);
         } else if (step) {
           const b = pet.getBounds(),
@@ -719,6 +735,10 @@ async function start() {
     onChange: publish,
   });
   background.start();
+  main.on("hide", () => {
+    if (petState.invitation)
+      petState.holdInvitation(petState.invitation.id, main.id, false);
+  });
   pet.on("hide", () => {
     interruptPlay();
     chatWindow?.hide();
@@ -746,6 +766,8 @@ async function start() {
   const canInvite = (now = new Date()) =>
     !quitting &&
     !chatWindow?.isVisible() &&
+    !voiceHost.isOpen() &&
+    !petState.invitation &&
     !playful.round &&
     !dragging &&
     air.phase === "ground" &&
@@ -755,7 +777,21 @@ async function start() {
     host.list().some((m) => m.id === "autonomy" && m.status === "running") &&
     checkAction(store.state, { action: "ask_to_listen", confidence: 1 }, now)
       .allowed;
-  function runChatTick(now = new Date(), idleMonitor = powerMonitor) {
+  function readIdleSeconds(monitor) {
+    try {
+      if (["active", "idle"].includes(monitor.getSystemIdleState(180))) {
+        const seconds = monitor.getSystemIdleTime();
+        if (Number.isFinite(seconds) && seconds >= 0 && seconds <= 900)
+          return seconds;
+      }
+    } catch {}
+    return null;
+  }
+  function runChatTick(
+    now = new Date(),
+    idleMonitor = powerMonitor,
+    clock = () => new Date(),
+  ) {
     store.expireFollowup(now);
     if (
       chat.controller ||
@@ -763,18 +799,10 @@ async function start() {
       !canInvite(now)
     )
       return;
-    let idleSeconds;
-    try {
-      if (!["active", "idle"].includes(idleMonitor.getSystemIdleState(180)))
-        return;
-      idleSeconds = idleMonitor.getSystemIdleTime();
-    } catch {
-      return;
-    }
-    if (!Number.isFinite(idleSeconds) || idleSeconds < 0 || idleSeconds > 900)
-      return;
+    const idleSeconds = readIdleSeconds(idleMonitor);
+    if (idleSeconds === null) return;
     if (store.state.followupDay === dayOf(now)) {
-      const result = submit(
+      submit(
         "autonomy",
         {
           action: "ask_to_listen",
@@ -784,7 +812,6 @@ async function start() {
         true,
         now,
       );
-      if (result.allowed) chatInviteUntil = Date.now() + 8000;
       return;
     }
     if (
@@ -793,15 +820,21 @@ async function start() {
     )
       return;
     lastInviteAttempt = now.getTime();
-    void chat
+    return chat
       .invite(
         {
           idleSeconds,
-          hour: new Date().getHours(),
+          hour: now.getHours(),
+          chatInvitations: host
+            .list()
+            .some((m) => m.id === "chat-invitation" && m.status === "running"),
           lastOutcome: playful.lastOutcome,
           previousLine,
         },
-        canInvite,
+        () =>
+          canInvite(clock()) &&
+          readIdleSeconds(idleMonitor) !== null &&
+          store.state.followupDay !== dayOf(clock()),
         (c) => {
           if (["pass", "guess"].includes(c.action)) {
             const b = pet.getBounds();
@@ -831,16 +864,21 @@ async function start() {
           }
           if (c.text.trim() === previousLine) return { allowed: false };
           const greeting = c.action === "greet";
+          const candidate = greeting
+            ? { ...c, action: "soft_nudge" }
+            : host.evaluate("chat-invitation", c);
+          if (candidate.action === "nothing") return { allowed: false };
           const result = submit(
-            "autonomy",
-            greeting ? { ...c, action: "soft_nudge" } : c,
+            greeting ? "autonomy" : "chat-invitation",
+            candidate,
+            false,
+            clock(),
           );
           if (result.allowed) {
             previousLine = c.text.trim();
             playful.lastOutcome = greeting
               ? "说了一句气泡问候"
               : "发出了聊天邀请";
-            if (!greeting) chatInviteUntil = Date.now() + 8000;
           }
           return result;
         },
@@ -889,6 +927,7 @@ async function start() {
           case "voice-open":
             if (sender !== pet || !sender.isVisible() || sender.isMinimized())
               throw Error("请在桌宠菜单按住说话");
+            interruptPlay();
             voiceHost.open(sender);
             break;
           case "voice-release":
@@ -897,6 +936,37 @@ async function start() {
             if (command === "voice-release") voiceHost.release();
             else voiceHost.close();
             break;
+          case "invitation-hold":
+          case "invitation-respond": {
+            if (
+              ![main, pet].includes(sender) ||
+              !sender.isVisible() ||
+              !pet?.isVisible() ||
+              !Number.isSafeInteger(payload?.id)
+            )
+              break;
+            if (inQuietHours(store.state.settings)) {
+              petState.clearInvitation();
+              break;
+            }
+            if (command === "invitation-hold") {
+              if (typeof payload.hold === "boolean")
+                petState.holdInvitation(payload.id, sender.id, payload.hold);
+              break;
+            }
+            if (!["accept", "decline"].includes(payload.choice)) break;
+            const opener = petState.takeInvitation(payload.id);
+            if (!opener) break;
+            playful.lastOutcome =
+              payload.choice === "accept" ? "接受了聊天邀请" : "这次不想聊";
+            recordInviteOutcome(false);
+            if (payload.choice === "accept") {
+              chat.acceptInvitation(opener);
+              lastConversationAt = Date.now();
+              openChat();
+            }
+            break;
+          }
           case "chat-open":
             if (sender !== pet) throw Error("请在桌宠打开聊天");
             interruptPlay();
@@ -936,6 +1006,7 @@ async function start() {
           case "model-save":
             if (sender !== main) throw Error("请在工作台配置模型");
             modelSettings.save(payload);
+            interruptPlay();
             chat.clear();
             break;
           case "chat-zhihu-open":
@@ -988,25 +1059,33 @@ async function start() {
             bus.emit("settings.changed", structuredClone(store.state.settings));
             store.audit("settings.updated");
             break;
-          case "module":
-            interruptPlay();
-            chat.cancel();
+          case "module": {
             if (
               !payload ||
               typeof payload.id !== "string" ||
               typeof payload.enabled !== "boolean"
             )
               throw Error("模块参数无效");
-            if (payload.enabled) await host.enable(payload.id);
-            else {
-              voiceHost.close();
-              await host.disable(payload.id);
+            const invitationsOnly = payload.id === "chat-invitation";
+            if (invitationsOnly) {
+              if (!payload.enabled) {
+                if (chat.isInvitation) chat.cancel();
+                if (petState.invitation?.kind === "chat")
+                  petState.clearInvitation();
+              }
+            } else {
+              interruptPlay();
+              chat.cancel();
+              if (!payload.enabled) voiceHost.close();
             }
+            if (payload.enabled) await host.enable(payload.id);
+            else await host.disable(payload.id);
             store.state.disabledModules = host
               .list()
               .filter((m) => m.status !== "running")
               .map((m) => m.id);
             store.save();
+            if (invitationsOnly) break;
             presence.reset();
             petState.setActive(
               host
@@ -1014,6 +1093,7 @@ async function start() {
                 .some((m) => m.id === "pet-presence" && m.status === "running"),
             );
             break;
+          }
           case "pet-guess":
             if (
               sender !== pet ||
@@ -1021,8 +1101,7 @@ async function start() {
               !playful.guess(payload?.id, payload?.choice, Date.now())
             )
               break;
-            store.state.usage.ignored = 0;
-            store.save();
+            recordInviteOutcome(false);
             petState.say("", 0);
             break;
           case "pet-drag":
@@ -1170,6 +1249,11 @@ async function start() {
               data: {
                 candidate,
                 moduleRunning,
+                invitationsEnabled: host
+                  .list()
+                  .some(
+                    (m) => m.id === "chat-invitation" && m.status === "running",
+                  ),
                 rule,
                 idleSeconds,
                 contextReliable,

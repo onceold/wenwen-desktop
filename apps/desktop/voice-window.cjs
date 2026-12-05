@@ -152,6 +152,6 @@ function createVoiceHost(send) {
     if (!visible() || !lease.used) close();
     else view.webContents.send("voice:release");
   }
-  return { open, close, release };
+  return { open, close, release, isOpen: () => !!view };
 }
 module.exports = { createVoiceHost };

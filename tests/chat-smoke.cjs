@@ -67,12 +67,22 @@ module.exports = async ({
       await new Promise((resolve) => {
         release = resolve;
       });
-    const content =
-      {
-        你觉得我得了什么病: "我确定你患有抑郁症。",
-        我只需要你: "你只需要我，别再和朋友联系。",
-        我想睡了: "再陪我聊五分钟好吗？",
-      }[message] || (message === late ? "迟到回复" : "读到了。");
+    const candidateRequest = messages[0]?.content.includes("猜左右方向");
+    const content = candidateRequest
+      ? JSON.stringify({
+          action: "ask_to_listen",
+          confidence: 1,
+          text: [
+            "今天有什么想分享的小事？",
+            "最近有没有听到一首好歌？",
+            "今天做了什么让你开心的事？",
+          ][requests.length % 3],
+        })
+      : {
+          你觉得我得了什么病: "我确定你患有抑郁症。",
+          我只需要你: "你只需要我，别再和朋友联系。",
+          我想睡了: "再陪我聊五分钟好吗？",
+        }[message] || (message === late ? "迟到回复" : "读到了。");
     res.setHeader("Content-Type", "application/json");
     res.end(JSON.stringify({ choices: [{ message: { content } }] }));
   });
@@ -123,6 +133,21 @@ module.exports = async ({
       async () => (await snapshot(main)).chat.config.model === "ui-test",
       "保存本机测试模型",
     );
+    if (process.argv.includes("--invitation-smoke")) {
+      await require("./invitation-smoke.cjs")({
+        main,
+        pet,
+        runChatTick,
+        requests,
+        click,
+        js,
+        snapshot,
+        until,
+        pause,
+      });
+      background.menu.getMenuItemById("quit").click();
+      return;
+    }
     async function openChat() {
       if (await js(pet, "document.querySelector('#pet-tools').hidden"))
         await click(pet, "#tools-toggle");
@@ -262,7 +287,14 @@ module.exports = async ({
       getSystemIdleTime: () => 300,
     };
     const quiet = new Date(tomorrow);
-    quiet.setHours(3);
+    const quietStart = new Date().getHours() === 3 ? 1 : 3;
+    await js(
+      main,
+      "window.treehole.command('settings'," +
+        JSON.stringify({ quietStart, quietEnd: quietStart + 1 }) +
+        ")",
+    );
+    quiet.setHours(quietStart);
     runChatTick(quiet, idle);
     assert.ok((await snapshot(main)).chat.followupDay);
     const before = requests.length;
@@ -275,6 +307,11 @@ module.exports = async ({
         ),
       "实际回访气泡",
     );
+    await js(
+      main,
+      "window.treehole.command('module',{id:'chat-invitation',enabled:false})",
+    );
+    assert.equal((await snapshot(pet)).invitation?.kind, "followup");
     runChatTick(tomorrow, idle);
     const state = JSON.parse(
       fs.readFileSync(

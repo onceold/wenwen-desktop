@@ -1,4 +1,6 @@
 const $ = (s) => document.querySelector(s);
+const invitationPanel = $("#pending-invitation");
+const renderInvitation = invitationControls(invitationPanel);
 let state;
 let dirty = false;
 async function command(name, payload) {
@@ -17,6 +19,11 @@ function render(s) {
   )
     $("#autonomy-result").textContent = "";
   state = s;
+  invitationPanel.hidden = !s.invitation;
+  const invitationText = s.invitation ? s.bubble : "";
+  const label = invitationPanel.querySelector("p");
+  if (label.textContent !== invitationText) label.textContent = invitationText;
+  renderInvitation(s.invitation);
   $("#autonomy-saved").textContent = s.settings.proactiveEnabled
     ? "已保存：允许主动开口"
     : "已保存：主动开口已关闭";
@@ -158,6 +165,7 @@ function checkAutonomy(simulate) {
     let result;
     if (!r.rule.allowed) result = "保持安静：" + r.rule.reason;
     else if (!r.moduleRunning) result = "保持安静：自主行动模块已停用";
+    else if (!r.invitationsEnabled) result = "保持安静：主动邀请聊天模块已停用";
     else if (!r.contextReliable || r.idleSeconds < 0)
       result = "保持安静：无法取得可用的系统空闲状态";
     else if (r.candidate.action === "ask_to_listen")

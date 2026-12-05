@@ -151,6 +151,12 @@ class Store {
     );
   }
 }
+function inQuietHours(s, now = new Date()) {
+  const hour = now.getHours();
+  return s.quietStart < s.quietEnd
+    ? hour >= s.quietStart && hour < s.quietEnd
+    : hour >= s.quietStart || hour < s.quietEnd;
+}
 function checkAction(state, candidate, now = new Date()) {
   const deny = (reason) => ({ allowed: false, reason });
   if (!candidate || !actions.includes(candidate.action))
@@ -164,14 +170,7 @@ function checkAction(state, candidate, now = new Date()) {
         : { count: 0, lastAt: state.usage.lastAt, ignored: 0 };
   if (!s.proactiveEnabled) return deny("主动开口已关闭");
   if (s.silentDay === dayOf(now)) return deny("今天保持安静");
-  const h = now.getHours(),
-    quiet =
-      s.quietStart === s.quietEnd
-        ? true
-        : s.quietStart < s.quietEnd
-          ? h >= s.quietStart && h < s.quietEnd
-          : h >= s.quietStart || h < s.quietEnd;
-  if (quiet) return deny("当前处于静默时段");
+  if (inQuietHours(s, now)) return deny("当前处于静默时段");
   if (u.count >= s.dailyLimit) return deny("今日预算已用完");
   if (u.ignored >= 2) return deny("连续忽略两次，今天停止邀请");
   if (now.getTime() - u.lastAt < s.minIntervalMinutes * 60000)
@@ -190,6 +189,7 @@ module.exports = {
   ModuleHost,
   checkAction,
   defaults,
+  inQuietHours,
   dayOf,
   EventEmitter,
 };

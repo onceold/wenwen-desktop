@@ -7,6 +7,9 @@ class PetState {
     this.mode = "idle";
     this.text = "";
     this.until = 0;
+    this.invitation = null;
+    this.sequence = 0;
+    this.holders = new Set();
   }
   get() {
     return {
@@ -27,7 +30,7 @@ class PetState {
     this.mode = mode;
     this.emit();
   }
-  say(text, duration = 8000) {
+  say(text, duration = 8000, invitationKind = null) {
     if (
       typeof text !== "string" ||
       text.length > 120 ||
@@ -36,9 +39,32 @@ class PetState {
       duration > 30000
     )
       throw Error("气泡参数无效");
+    this.holders.clear();
+    this.invitation = invitationKind
+      ? { id: ++this.sequence, kind: invitationKind }
+      : null;
     this.text = text;
     this.until = this.now() + duration;
     this.emit();
+  }
+  holdInvitation(id, owner, hold) {
+    if (this.invitation?.id !== id || !this.get().text) return;
+    if (hold) {
+      this.holders.add(owner);
+      this.until = Infinity;
+    } else if (this.holders.delete(owner) && !this.holders.size) {
+      this.until = this.now() + 8000;
+    }
+  }
+  takeInvitation(id) {
+    if (!this.invitation || this.invitation.id !== id || !this.get().text)
+      return null;
+    const text = this.text;
+    this.say("", 0);
+    return text;
+  }
+  clearInvitation() {
+    if (this.invitation) this.say("", 0);
   }
   extend(text = this.text, extra = 1400) {
     if (
@@ -49,7 +75,7 @@ class PetState {
       extra > 10000
     )
       throw Error("气泡延长参数无效");
-    if (!text || this.now() >= this.until) return false;
+    if (this.invitation || !text || this.now() >= this.until) return false;
     this.text = text;
     this.until = Math.min(this.until + extra, this.now() + 30000);
     this.emit();
@@ -57,6 +83,8 @@ class PetState {
   }
   setActive(active) {
     this.active = active;
+    this.invitation = null;
+    this.holders.clear();
     this.text = "";
     this.mode = "idle";
     this.emit();

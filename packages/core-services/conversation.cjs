@@ -261,6 +261,13 @@ class Conversation {
       },
     );
   }
+  acceptInvitation(content) {
+    const opener = { role: "assistant", content };
+    this.messages = [...this.messages, opener].slice(-40);
+    this.history = [...this.history, opener].slice(-40);
+    this.error = "";
+    this.onChange();
+  }
   async invite(summary, allowed, submit) {
     if (this.controller || Date.now() < (this.inviteRetryAt || 0) || !allowed())
       return;
@@ -269,7 +276,11 @@ class Conversation {
         {
           role: "system",
           content:
-            "你是俏皮的小狐问问。自然地穿插互动：greet 用一句原创中文气泡打招呼、说小玩笑或分享心情，不要求回答；ask_to_listen 发出一句聊天邀请；guess 邀请猜左右方向；pass 自己跑一圈；nothing 保持安静。用户刚操作鼠标键盘时优先短气泡或安静。参考上次表现，避免重复。不可假装看到用户或屏幕。只输出 JSON 对象，包含 action、0 到 1 的数字 confidence、字符串 text。greet 和聊天邀请需提供 1 到 120 字的文案，其余动作可用空串。",
+            "你是俏皮的小狐问问。自然地穿插互动：greet 用一句原创中文气泡打招呼、说小玩笑或分享心情，不要求回答；" +
+            (summary.chatInvitations === false
+              ? ""
+              : "ask_to_listen 用一个简短、具体、可直接接话的问题邀请聊天；") +
+            "guess 邀请猜左右方向；pass 自己跑一圈；nothing 保持安静。用户刚操作鼠标键盘时优先短气泡或安静。参考上次表现，避免重复。不可假装看到用户或屏幕。只输出 JSON 对象，包含 action、0 到 1 的数字 confidence、字符串 text。气泡需提供 1 到 120 字的文案，其余动作可用空串。",
         },
         {
           role: "user",
@@ -301,22 +312,14 @@ class Conversation {
         )
           submit(c);
         if (
-          c.action === "greet" &&
+          (c.action === "greet" ||
+            (c.action === "ask_to_listen" &&
+              summary.chatInvitations !== false)) &&
           c.confidence >= 0.7 &&
           c.text.trim() &&
           allowed()
         )
           submit({ ...c, text: c.text.trim() });
-        if (
-          c.action === "ask_to_listen" &&
-          c.confidence >= 0.7 &&
-          c.text.trim() &&
-          allowed() &&
-          submit(c).allowed
-        ) {
-          this.messages.push({ role: "assistant", content: c.text });
-          this.messages = this.messages.slice(-40);
-        }
       },
       true,
     );

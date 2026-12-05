@@ -545,6 +545,32 @@ body.pet-body {
   filter: saturate(0.2);
 }
 
+.invitation-actions:not([hidden]) {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.invitation-actions button {
+  padding: 4px 10px;
+  font-size: 12px;
+  -webkit-app-region: no-drag;
+}
+.pet-document .pet-bubble:has(.invitation-actions:not([hidden])) {
+  left: 42px;
+  right: 8px;
+  padding: 8px;
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  -webkit-app-region: no-drag;
+}
+#pending-invitation {
+  margin-bottom: 12px;
+}
+#pending-invitation .invitation-actions {
+  justify-content: flex-start;
+}
 .pet-bubble[hidden] {
   display: none;
 }

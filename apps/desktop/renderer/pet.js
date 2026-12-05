@@ -1,3 +1,4 @@
+const renderInvitation = invitationControls(document.querySelector("#bubble"));
 function render(s) {
   const state = s.petState;
   wenwenMotion.before(
@@ -25,8 +26,10 @@ function render(s) {
   }
   const bubble = document.querySelector("#bubble");
   document.querySelector("#guess-choices").hidden = !s.guessId;
-  bubble.textContent = state.text;
+  const label = document.querySelector("#bubble-text");
+  if (label.textContent !== state.text) label.textContent = state.text;
   bubble.hidden = !state.text;
+  renderInvitation(s.invitation);
   document.body.dataset.mode = state.mode;
   document.body.classList.toggle("paused", !state.active || document.hidden);
   expressiveActions.update();
@@ -235,9 +238,6 @@ requestAnimationFrame(animateInteraction);
 
 document.querySelector("#chat-open").onclick = () =>
   window.treehole.command("chat-open");
-document.querySelector("#bubble").onclick = () => {
-  if (!latest?.guessId) window.treehole.command("chat-open");
-};
 for (const button of document.querySelectorAll("[data-choice]")) {
   button.onclick = () =>
     window.treehole.command("pet-guess", {
