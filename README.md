@@ -12,7 +12,7 @@
 
 ## 制作 Windows 安装包
 
-先按语音转写说明准备模型并构建便携程序。在 Windows 构建机使用 Python 3 和 WiX 3.14.1。将已校验的 WiX 工具解压到 `.cache/wix-3.14.1`，也可用 `WENWEN_WIX_BIN` 指向工具目录。从含 Git 索引的源码检出运行 `npm.cmd run package` 和 `npm.cmd run installer`。安装包从已跟踪的桌面源码、Electron 发行文件和运行依赖中取材，输出到 `dist/v0.32.0`。如需为 MSI 签名，在构建机配置 SignTool、证书指纹 `WENWEN_SIGN_SHA1` 和时间戳服务 `WENWEN_TIMESTAMP_URL`。
+先按语音转写说明准备模型并构建便携程序。在 Windows 构建机使用 Python 3 和 WiX 3.14.1。将已校验的 WiX 工具解压到 `.cache/wix-3.14.1`，也可用 `WENWEN_WIX_BIN` 指向工具目录。在打包终端设置本项目公开网关地址（当前为 PowerShell 的 `$env:WENWEN_SERVICE_URL = 'https://test.wenwen.icu'`），从含 Git 索引的源码检出运行 `npm.cmd run package` 和 `npm.cmd run installer`。安装包从已跟踪的桌面源码、Electron 发行文件和运行依赖中取材，输出到 `dist/v0.32.0`。如需为 MSI 签名，在构建机配置 SignTool、证书指纹 `WENWEN_SIGN_SHA1` 和时间戳服务 `WENWEN_TIMESTAMP_URL`。
 
 ## 开发命令
 

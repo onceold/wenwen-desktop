@@ -27,6 +27,9 @@ def payload(app, work, version):
     package = json.loads((app / "resources/app/package.json").read_text("utf8"))
     if package["version"] != version or package["main"] != "apps/desktop/entry.cjs":
         raise ValueError("Rebuild the portable application before building the MSI")
+    settings = json.loads((app / "resources/app/apps/desktop/service.json").read_text("utf8"))
+    if not settings.get("baseUrl"):
+        raise ValueError("Set WENWEN_SERVICE_URL to the release gateway and run npm run package first")
     files = {}
 
     def add(name, source=None):
@@ -107,13 +110,23 @@ def build():
                      Name="问问", WorkingDirectory="INSTALLDIR", Icon="Wenwen.ico", Advertise="no")
             node(feature, "ComponentRef", Id=cid)
 
+        # RemoveFolder only removes empty directories. Profile data is outside this tree.
+        cleanup = node(directories[""], "Component", Id="DirectoryCleanup",
+                       Guid=str(uuid.uuid5(UPGRADE, "directory-cleanup")), Win64="yes")
+        node(cleanup, "RegistryValue", Root="HKCU", Key=r"Software\Wenwen\Installer",
+             Name="Directories", Type="integer", Value="1", KeyPath="yes")
+        for directory in [*directories.values(), programs]:
+            directory_id = directory.get("Id")
+            node(cleanup, "RemoveFolder", Id="R" + directory_id, Directory=directory_id, On="uninstall")
+        node(feature, "ComponentRef", Id="DirectoryCleanup")
+
         xml = work / "wenwen.wxs"
         ET.ElementTree(doc).write(xml, encoding="utf-8", xml_declaration=True)
         obj = work / "wenwen.wixobj"
         msi = work / "wenwen.msi"
         env = dict(os.environ, TEMP=temp, TMP=temp)
         subprocess.run([wix / "candle.exe", "-nologo", "-arch", "x64", "-out", obj, xml], env=env, check=True)
-        subprocess.run([wix / "light.exe", "-nologo", "-sval", "-spdb", "-out", msi, obj], env=env, check=True)
+        subprocess.run([wix / "light.exe", "-nologo", "-spdb", "-out", msi, obj], env=env, check=True)
         # Signing is optional for local candidates. The private key stays in the certificate store.
         cert = os.environ.get("WENWEN_SIGN_SHA1")
         if cert:
