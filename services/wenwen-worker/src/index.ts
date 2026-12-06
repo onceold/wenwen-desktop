@@ -45,6 +45,7 @@ async function readJson(body: ReadableStream<Uint8Array> | null, limit: number, 
 }
 
 function quota(value: string) {
+	if (value === 'unlimited') return Infinity;
 	const n = Number(value);
 	if (!Number.isSafeInteger(n) || n < 0) throw Error('Invalid quota');
 	return n;

@@ -2,6 +2,36 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { createGateway } = require("../services/gateway/server.cjs");
 const { Conversation } = require("../packages/core-services/conversation.cjs");
+test("unlimited daily quotas allow repeated chat and invite requests", async (t) => {
+  const gateway = createGateway(
+    {
+      QUOTA_DB: ":memory:",
+      UPSTREAM_API_KEY: "fixture",
+      UPSTREAM_MODEL: "fixture",
+      DAILY_INVITES: "unlimited",
+    },
+    async () => Response.json({ choices: [{ message: { content: "ok" } }] }),
+  );
+  await new Promise((resolve) => gateway.listen(0, "127.0.0.1", resolve));
+  t.after(() => gateway.close());
+  const id = require("node:crypto").randomUUID();
+  for (let i = 0; i < 201; i++) {
+    const response = await fetch(
+      "http://127.0.0.1:" + gateway.address().port + "/chat/completions",
+      {
+        method: "POST",
+        headers: { "x-wenwen-install": id },
+        body: JSON.stringify({
+          model: i % 2 ? "wenwen" : "wenwen-invite",
+          messages: [{ role: "user", content: "fixture" }],
+        }),
+      },
+    );
+    assert.equal(response.status, 200);
+    await response.json();
+  }
+});
+
 test("fresh client chats through a metered gateway without an upstream key", async (t) => {
   const calls = [];
   const gateway = createGateway(
