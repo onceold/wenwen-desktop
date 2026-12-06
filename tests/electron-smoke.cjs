@@ -770,6 +770,7 @@ module.exports = async ({
     }
     main.setBounds(native);
     await run("document.querySelector('nav [data-view=home]').click()");
+    await require("./zhihu-account-smoke.cjs")(main);
     await require("./zhihu-smoke.cjs")(main);
     await new Promise((resolve) => setTimeout(resolve, 1000));
     fs.writeFileSync(

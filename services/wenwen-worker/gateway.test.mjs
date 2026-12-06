@@ -13,13 +13,18 @@ test('gateway contract, concurrent admission and SQLite quotas survive restart',
 	const script = ts.transpileModule(source, {
 		compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
 	}).outputText;
+	const oauth = ts.transpileModule(await readFile(new URL('./src/zhihu.ts', import.meta.url), 'utf8'), {
+		compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext },
+	}).outputText;
 	let calls = 0;
 	let hold;
 	const start = (unlimited = false) =>
 		new Miniflare(
 			convertV4MiniflareOptions({
-				modules: true,
-				script,
+				modules: [
+					{ type: 'ESModule', path: 'index.mjs', contents: script },
+					{ type: 'ESModule', path: 'zhihu', contents: oauth },
+				],
 				compatibilityDate: '2026-11-23',
 				durableObjects: { GATEWAY: { className: 'Gateway', useSQLite: true } },
 				resourcePersistencePath: state,

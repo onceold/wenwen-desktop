@@ -163,6 +163,7 @@
           ><button data-pane="privacy" data-icon="shield-check">
             数据与隐私</button
           ><button data-pane="modules" data-icon="layout-grid">功能模块</button
+          ><button data-pane="zhihu-account" data-icon="lock">知乎账号</button
           ><small class="version"></small>
         </aside>
         <section class="pane" id="model" aria-label="模型设置">
@@ -217,6 +218,16 @@
             <button class="primary" type="submit">保存连接</button>
           </form>
           <button id="use-builtin" class="link">恢复内置服务</button>
+        </section>
+        <section id="zhihu-account" class="pane" hidden>
+          <h1>知乎账号</h1>
+          <p role="status">尚未登录</p>
+          <button class="primary" type="button">使用知乎账号登录</button>
+          <p>
+            <small
+              >在知乎授权后，此设备会保留登录状态，直至授权到期或手动退出。</small
+            >
+          </p>
         </section>
         <section id="privacy" class="pane" hidden>
           <h1>数据与隐私</h1>
@@ -280,6 +291,7 @@
     </main>
     <div id="save-status" role="status"></div>
     <script src="ui.js"></script>
+    <script src="zhihu-account.js"></script>
     <script src="zhihu-check.js"></script>
     <script src="memory-ui.js"></script>
     <script src="invitation-ui.js"></script>

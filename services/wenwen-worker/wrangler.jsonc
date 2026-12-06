@@ -12,5 +12,5 @@
     "GUEST_REQUESTS": "unlimited",
     "DAILY_INVITES": "unlimited"
   },
-  "secrets": { "required": ["UPSTREAM_API_KEY"] }
+  "secrets": { "required": ["UPSTREAM_API_KEY", "ZHIHU_OAUTH_APP_KEY", "WENWEN_SESSION_KEY", "ZHIHU_ACCESS_SECRET"] }
 }

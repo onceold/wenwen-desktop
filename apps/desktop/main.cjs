@@ -519,6 +519,7 @@ async function start() {
     backgroundColor: "#f5f8fe",
     title: "问问 · 陪伴工作台",
   });
+  const zhihuAccount = require("./zhihu-account.cjs").createZhihuAccount(main);
   const zhihuCheck = require("./zhihu-check.cjs").createZhihuCheck(
     main,
     searchZhihu,
@@ -1116,6 +1117,12 @@ async function start() {
               throw Error("录音参数无效");
             voiceHost.outside(payload === true);
             break;
+          case "zhihu-account-status":
+          case "zhihu-account-login":
+          case "zhihu-account-logout":
+            if (sender !== main || !main.isVisible() || main.isMinimized())
+              throw Error("请在工作台管理知乎账号");
+            return { ok: true, data: await zhihuAccount(command) };
           case "zhihu-check":
           case "zhihu-open":
           case "zhihu-stop":
@@ -1511,7 +1518,16 @@ async function start() {
       }
     };
     // 网络等待不能占用串行队列，否则会阻塞取消与其他桌面操作。
-    if (["zhihu-check", "zhihu-stop", "zhihu-open"].includes(command))
+    if (
+      [
+        "zhihu-account-login",
+        "zhihu-account-status",
+        "zhihu-account-logout",
+        "zhihu-check",
+        "zhihu-stop",
+        "zhihu-open",
+      ].includes(command)
+    )
       return run();
     const task = queue.then(run);
     queue = task.catch(() => {});

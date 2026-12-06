@@ -1,3 +1,4 @@
+import { zhihu } from './zhihu';
 import { DurableObject } from 'cloudflare:workers';
 
 function reply(status: number, data: unknown = {}) {
@@ -143,6 +144,7 @@ export class Gateway extends DurableObject<Env> {
 export default {
 	async fetch(request, env) {
 		const url = new URL(request.url);
+		if (url.pathname === '/auth/callback' || url.pathname.startsWith('/auth/zhihu/')) return zhihu(request, env);
 		if (request.method !== 'POST' || url.pathname !== '/chat/completions' || url.search) return reply(404);
 		try {
 			return await env.GATEWAY.getByName('wenwen-global').fetch(request);
