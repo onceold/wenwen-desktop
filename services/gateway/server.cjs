@@ -18,15 +18,17 @@ function createGateway(env, upstream = fetch) {
     "INSERT INTO usage VALUES(?,?,1) ON CONFLICT(day,bucket) DO UPDATE SET n=n+1",
   );
   const get = db.prepare("SELECT n FROM usage WHERE day=? AND bucket=?");
-  const limit = (name, fallback) => {
-    const value = Number(env[name] ?? fallback);
+  const limit = (name) => {
+    const setting = env[name] ?? "unlimited";
+    if (setting === "unlimited") return Infinity;
+    const value = Number(setting);
     if (!Number.isSafeInteger(value) || value < 0)
       throw Error("限额无效: " + name);
     return value;
   };
-  const daily = limit("DAILY_REQUESTS", 200),
-    guest = limit("GUEST_REQUESTS", 20),
-    invites = limit("DAILY_INVITES", 10);
+  const daily = limit("DAILY_REQUESTS"),
+    guest = limit("GUEST_REQUESTS"),
+    invites = limit("DAILY_INVITES");
   let active = 0;
   const busy = new Set();
   const server = http.createServer(async (req, res) => {

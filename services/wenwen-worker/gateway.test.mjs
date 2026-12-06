@@ -15,7 +15,7 @@ test('gateway contract, concurrent admission and SQLite quotas survive restart',
 	}).outputText;
 	let calls = 0;
 	let hold;
-	const start = () =>
+	const start = (unlimited = false) =>
 		new Miniflare(
 			convertV4MiniflareOptions({
 				modules: true,
@@ -27,9 +27,9 @@ test('gateway contract, concurrent admission and SQLite quotas survive restart',
 					UPSTREAM_URL: 'https://mock.invalid/v1',
 					UPSTREAM_API_KEY: 'test-only',
 					UPSTREAM_MODEL: 'mock',
-					DAILY_REQUESTS: '6',
-					GUEST_REQUESTS: '2',
-					DAILY_INVITES: '1',
+					DAILY_REQUESTS: unlimited ? 'unlimited' : '6',
+					GUEST_REQUESTS: unlimited ? 'unlimited' : '2',
+					DAILY_INVITES: unlimited ? 'unlimited' : '1',
 				},
 				outboundService: async (req) => {
 					assert.equal(req.url, 'https://mock.invalid/v1/chat/completions');
@@ -84,4 +84,11 @@ test('gateway contract, concurrent admission and SQLite quotas survive restart',
 	assert.equal((await send(ids[5])).status, 200);
 	assert.equal((await send(ids[6])).status, 429);
 	assert.equal(calls, 6);
+	await mf.dispose();
+	mf = start(true);
+	for (let i = 0; i < 7; i++) assert.equal((await send(ids[0], 'wenwen-invite')).status, 200);
+	assert.equal(calls, 13);
+	await mf.dispose();
+	mf = start();
+	assert.equal((await send(ids[0])).status, 429);
 });

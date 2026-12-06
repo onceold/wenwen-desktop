@@ -8,9 +8,9 @@
   "vars": {
     "UPSTREAM_URL": "https://api.xiaomimimo.com/v1",
     "UPSTREAM_MODEL": "mimo-v2.6-flash",
-    "DAILY_REQUESTS": "200",
-    "GUEST_REQUESTS": "20",
-    "DAILY_INVITES": "10"
+    "DAILY_REQUESTS": "unlimited",
+    "GUEST_REQUESTS": "unlimited",
+    "DAILY_INVITES": "unlimited"
   },
   "secrets": { "required": ["UPSTREAM_API_KEY"] }
 }
