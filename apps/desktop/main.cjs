@@ -45,16 +45,17 @@ const smoke = process.argv.includes("--smoke");
 if (smoke) app.commandLine.appendSwitch("use-fake-device-for-media-stream");
 const backgroundStart = process.argv.includes("--background");
 const chatSmoke = smoke && process.argv.includes("--chat-smoke");
+const profile = require("./profile.cjs").installedProfile(app);
 const artifacts =
   smoke && process.env.WENWEN_SMOKE_OUTPUT
     ? path.resolve(process.env.WENWEN_SMOKE_OUTPUT)
-    : path.join(root, "artifacts");
+    : path.join(profile ? path.dirname(profile) : root, "artifacts");
 if (chatSmoke) fs.mkdirSync(artifacts, { recursive: true });
 const data = chatSmoke
   ? fs.mkdtempSync(path.join(artifacts, "chat-run-"))
   : smoke
     ? path.join(artifacts, "smoke-runtime")
-    : path.join(root, "runtime");
+    : (profile ?? path.join(root, "runtime"));
 for (const dir of [
   data,
   path.join(data, "session"),
@@ -77,7 +78,8 @@ if (!app.requestSingleInstanceLock()) {
       fs.writeFileSync(path.join(data, "startup-error.txt"), String(e.stack));
       dialog.showErrorBox(
         "问问启动失败",
-        "请检查软件目录是否可写，或查看 runtime 中的错误记录。原数据不会被覆盖。",
+        "请检查资料目录是否可写。错误记录位于 " +
+          path.join(data, "startup-error.txt"),
       );
       app.exit(1);
     });
