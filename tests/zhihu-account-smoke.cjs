@@ -23,7 +23,7 @@ module.exports = async function checkAccount(main) {
   shell.openExternal = async (href) => {
     opened = true;
     if (cancel) return;
-    const start = new URL(href),
+    const start = new URL(href.replace(/^microsoft-edge:/, "")),
       local = "http://127.0.0.1:" + start.searchParams.get("port");
     const r = await original(
       local + "/return/" + start.searchParams.get("device"),

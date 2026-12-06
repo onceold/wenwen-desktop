@@ -1,6 +1,29 @@
 const http = require("node:http");
 const { randomBytes, createHash } = require("node:crypto");
+const { execFile } = require("node:child_process");
+const { promisify } = require("node:util");
+const run = promisify(execFile);
 const origin = "https://test.wenwen.icu";
+async function externalLoginUrl(url) {
+  if (process.platform !== "win32") return url;
+  try {
+    const { stdout } = await run(
+      "reg.exe",
+      [
+        "query",
+        "HKCU\\Software\\Microsoft\\Windows\\Shell\\Associations\\UrlAssociations\\https\\UserChoice",
+        "/v",
+        "ProgId",
+      ],
+      { windowsHide: true, timeout: 2500 },
+    );
+    if (/\bREG_SZ\s+IE\.HTTPS\s*$/im.test(stdout))
+      return "microsoft-edge:" + url;
+  } catch {
+    /* Windows may manage the default handler without this registry key. */
+  }
+  return url;
+}
 const cookieName = "__Host-wenwen-zhihu";
 const errors = {
   mismatch: "知乎未返回可核对的授权来源，本次登录未完成",
@@ -159,7 +182,7 @@ function createZhihuAccount(parent) {
       );
       try {
         return await browserLogin(
-          (url) => shell.openExternal(url),
+          async (url) => shell.openExternal(await externalLoginUrl(url)),
           redeem,
           pending.signal,
         );

@@ -1,4 +1,4 @@
-# 问问 v0.33.1 · Windows x64 桌面陪伴
+# 问问 v0.33.2 · Windows x64 桌面陪伴
 
 完整解压 Windows 便携包，双击 `LittleTreehole.exe` 启动。可直接打开同目录的「动作试映.html」预览 21 种姿态。首次使用、配置和升级步骤见[便携版使用说明](docs/便携版使用说明.txt)。
 
