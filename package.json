@@ -1,15 +1,16 @@
 {
   "name": "little-treehole",
   "productName": "问问",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "private": true,
   "description": "问问模块化桌面陪伴",
-  "main": "apps/desktop/main.cjs",
+  "main": "apps/desktop/entry.cjs",
   "scripts": {
     "gateway": "node services/gateway/server.cjs",
     "start": "node scripts/start.cjs",
     "test": "node --test tests/*.test.cjs",
     "smoke": "node scripts/start.cjs --smoke",
+    "installer": "python scripts/build-msi.py",
     "package": "node scripts/package.cjs",
     "check": "prettier --check \"apps/**/*.{cjs,js,html,css}\" \"packages/**/*.{cjs,ts}\" \"scripts/*.cjs\" \"tests/*.cjs\" \"docs/*.md\" \"*.md\" package.json",
     "module:create": "node scripts/create-module.cjs",

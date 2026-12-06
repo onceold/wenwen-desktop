@@ -1,4 +1,6 @@
-# 问问 v0.30.0 · Windows x64 桌面陪伴
+# 问问 v0.32.0 · Windows x64 桌面陪伴
+
+安装版使用 Windows MSI，安装后从开始菜单打开「问问」。首次启动可导入旧便携版资料。[安装、升级与恢复](docs/安装版使用说明.txt)
 
 完整解压 Windows 便携包，双击 `LittleTreehole.exe` 启动。可直接打开同目录的「动作试映.html」预览 21 种姿态。首次使用、配置和升级步骤见[便携版使用说明](docs/便携版使用说明.txt)。
 
@@ -7,6 +9,10 @@
 桌宠支持动作切换、拎起和落地、与桌面图标互动及减动模式。耳旁菜单可打开文字聊天与按住说话。普通话在本机转写，松开后向已配置的模型发送文本。工作台管理模块、主动邀请、静默、记忆和模型配置。聊天支持自愿预约次日问候，以及在明确要求时查询知乎并显示带署名的来源。
 
 本版本包含 Electron 桌面端、主体模块、Node 网关及 Cloudflare Worker 的开发源码。Windows 程序使用内置在线服务或个人模型。网关配置见[内置服务](docs/问问内置服务.md)，语音模型来源与校验见[中文语音转写](docs/中文语音转写.md)。本地 Worker 使用自己的锁文件，在 services/wenwen-worker 下安装依赖后可执行 `node --test gateway.test.mjs` 和 `npm exec -- tsc --noEmit`。
+
+## 制作 Windows 安装包
+
+先按语音转写说明准备模型并构建便携程序。在 Windows 构建机使用 Python 3 和 WiX 3.14.1。将已校验的 WiX 工具解压到 `.cache/wix-3.14.1`，也可用 `WENWEN_WIX_BIN` 指向工具目录。从含 Git 索引的源码检出运行 `npm.cmd run package` 和 `npm.cmd run installer`。安装包从已跟踪的桌面源码、Electron 发行文件和运行依赖中取材，输出到 `dist/v0.32.0`。如需为 MSI 签名，在构建机配置 SignTool、证书指纹 `WENWEN_SIGN_SHA1` 和时间戳服务 `WENWEN_TIMESTAMP_URL`。
 
 ## 开发命令
 
