@@ -2,6 +2,8 @@
   const pane = document.querySelector("#zhihu-account");
   const message = pane.querySelector("[role=status]");
   const action = pane.querySelector("button");
+  const cancel = pane.querySelector("#cancel-zhihu-account");
+  cancel.onclick = () => window.treehole.command("zhihu-account-cancel");
   let loggedIn = false;
   let busy = false;
   let expiry;
@@ -14,8 +16,9 @@
     if (busy) return;
     busy = true;
     action.disabled = true;
+    cancel.hidden = operation !== "login";
     message.textContent = {
-      login: "请在知乎窗口确认授权…",
+      login: "请在系统浏览器中登录知乎并确认授权…",
       logout: "正在退出…",
       status: "正在核对登录状态…",
     }[operation];
@@ -44,6 +47,7 @@
     } catch (error) {
       message.textContent = error.message || "无法连接问问";
     } finally {
+      cancel.hidden = true;
       busy = false;
       action.disabled = false;
     }

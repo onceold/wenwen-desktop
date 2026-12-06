@@ -1,211 +1,196 @@
-const { randomUUID } = require("node:crypto");
+const http = require("node:http");
+const { randomBytes, createHash } = require("node:crypto");
 const origin = "https://test.wenwen.icu";
-const start = origin + "/auth/zhihu/start";
-const authorize = "https://openapi.zhihu.com/authorize";
-const callback = origin + "/auth/callback";
-const finish = origin + "/auth/zhihu/result";
-const name = "__Host-wenwen-zhihu";
+const cookieName = "__Host-wenwen-zhihu";
+const errors = {
+  mismatch: "知乎未返回可核对的授权来源，本次登录未完成",
+  failed: "知乎授权码兑换失败，请重新登录",
+  denied: "已取消知乎授权",
+};
 
-function endpoint(href) {
-  const url = new URL(href);
-  return url.origin + url.pathname;
-}
-
-function createRedirectProof(id) {
-  let state, observed, initiated;
-  const mainFrame = (d) =>
-    d.webContentsId === id && d.resourceType === "mainFrame";
-  return {
-    redirect(d) {
-      if (!mainFrame(d)) return;
-      observed = undefined;
-      if (d.url === start && endpoint(d.redirectURL) === authorize) {
-        state = new URL(d.redirectURL).searchParams.get("state");
-      } else if (
-        state &&
-        endpoint(d.url) === authorize &&
-        endpoint(d.redirectURL) === callback
-      ) {
-        observed = { id: d.id, url: d.redirectURL };
-      }
-    },
-    navigate(source, target) {
-      initiated =
-        source &&
-        endpoint(source) === authorize &&
-        new URL(source).searchParams.get("state") === state &&
-        state &&
-        endpoint(target) === callback
-          ? target
-          : undefined;
-    },
-    headers(d, done) {
-      const headers = d.requestHeaders;
-      for (const key of Object.keys(headers))
-        if (key.toLowerCase() === "x-wenwen-redirect-state")
-          delete headers[key];
+async function browserLogin(openBrowser, redeem, signal) {
+  const verifier = randomBytes(32).toString("base64url");
+  const device = createHash("sha256").update(verifier).digest("base64url");
+  const route = "/return/" + device;
+  const completed = Promise.withResolvers();
+  const server = http.createServer({
+    maxHeaderSize: 8192,
+    requestTimeout: 10000,
+    headersTimeout: 10000,
+  });
+  let localOrigin,
+    processing = false;
+  const abort = () => completed.reject(signal.reason);
+  // Attach immediately, including while the OS browser is being launched.
+  completed.promise.catch(() => {});
+  try {
+    await new Promise((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(0, "127.0.0.1", resolve);
+    });
+    const port = server.address().port;
+    localOrigin = "http://127.0.0.1:" + port;
+    server.on("request", async (req, res) => {
+      const send = (status, text, type = "text/plain") => {
+        res.writeHead(status, {
+          "Content-Type": type + "; charset=utf-8",
+          "Cache-Control": "no-store",
+          "Referrer-Policy": "no-referrer",
+          "Content-Security-Policy":
+            "default-src 'none'; script-src 'nonce-" +
+            device +
+            "'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'",
+          "X-Content-Type-Options": "nosniff",
+        });
+        res.end(text);
+      };
+      if (req.url !== route || req.headers.host !== "127.0.0.1:" + port)
+        return send(404, "无效的登录请求");
+      if (req.method === "GET")
+        return send(
+          200,
+          `<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>问问 · 知乎登录</title><p>正在将授权结果返回问问…</p><script nonce="${device}">
+      const fragment=location.hash.slice(1); history.replaceState(null,"",location.pathname);
+      (async()=>{const message=document.querySelector("p");try {if(!fragment) throw Error(); const response=await fetch(location.pathname,{method:"POST",headers:{"Content-Type":"text/plain"},body:fragment});message.textContent=await response.text()} catch {message.textContent="未能连接问问，请回到工作台重新登录。"}})();
+      </script></html>`,
+          "text/html",
+        );
       if (
-        mainFrame(d) &&
-        ((observed?.id === d.id && observed.url === d.url) ||
-          initiated === d.url)
-      ) {
-        headers["X-Wenwen-Redirect-State"] = state;
-        initiated = undefined;
-        observed = undefined;
+        req.method !== "POST" ||
+        req.headers.origin !== localOrigin ||
+        req.headers["content-type"] !== "text/plain"
+      )
+        return send(403, "请求来源无效");
+      if (processing) return send(409, "正在完成登录");
+      processing = true;
+      try {
+        let payload = "";
+        for await (const chunk of req) {
+          if (payload.length + chunk.length > 4096)
+            return send(413, "回调过长");
+          payload += chunk.toString("ascii");
+        }
+        const fields = new URLSearchParams(payload);
+        if (Object.hasOwn(errors, fields.get("error")))
+          throw Error(errors[fields.get("error")]);
+        const ticket = fields.get("ticket");
+        if (!ticket || !/^[\w-]{1,2048}\.[\w-]{43}$/.test(ticket))
+          return send(400, "登录信息无效");
+        const info = await redeem(ticket, verifier, signal);
+        signal.throwIfAborted();
+        send(200, "登录成功，可以关闭此页面，返回问问。");
+        completed.resolve(info);
+      } catch (error) {
+        send(400, "本次登录未完成，请返回问问查看提示。");
+        completed.reject(error);
+      } finally {
+        processing = false;
       }
-      done({ requestHeaders: headers });
-    },
-  };
+    });
+    signal.throwIfAborted();
+    signal.addEventListener("abort", abort, { once: true });
+    const start = new URL("/auth/zhihu/start", origin);
+    start.search = new URLSearchParams({
+      device,
+      port: String(port),
+    }).toString();
+    await openBrowser(start.href);
+    return await completed.promise;
+  } finally {
+    signal.removeEventListener("abort", abort);
+    server.close();
+    server.closeIdleConnections();
+    const cleanup = setTimeout(() => server.closeAllConnections(), 1000);
+    cleanup.unref();
+  }
 }
-
 function createZhihuAccount(parent) {
-  const { BrowserWindow, session } = require("electron");
+  const { session, shell } = require("electron");
   const saved = session.fromPartition("persist:wenwen-zhihu-account");
   let pending;
-  async function status() {
-    const [current] = await saved.cookies.get({ url: origin, name });
-    if (!current) return { authorized: false };
-    return verify(current);
-  }
-  async function verify(current) {
+  parent.once("closed", () => pending?.abort(Error("已取消知乎登录")));
+  async function redeem(ticket, verifier, signal) {
     let response;
     try {
-      response = await fetch(origin + "/auth/zhihu/session", {
+      response = await fetch(origin + "/auth/zhihu/redeem", {
+        method: "POST",
+        redirect: "error",
+        signal: AbortSignal.any([signal, AbortSignal.timeout(10000)]),
+        headers: {
+          Cookie: cookieName + "=" + ticket,
+          Authorization: "Bearer " + verifier,
+        },
+      });
+    } catch {
+      throw Error("无法连接问问登录服务，请重新登录");
+    }
+    if (!response.ok) throw Error("本次浏览器授权已失效，请重新登录");
+    const info = await response.json();
+    const value = response.headers
+      .get("set-cookie")
+      ?.match(/^__Host-wenwen-zhihu=([\w-]+\.[\w-]+);/)?.[1];
+    if (!value || info.authorized !== true || !(info.expiresAt > Date.now()))
+      throw Error("未收到有效登录会话");
+    signal.throwIfAborted();
+    await saved.cookies.set({
+      url: origin,
+      name: cookieName,
+      value,
+      path: "/",
+      secure: true,
+      httpOnly: true,
+      sameSite: "lax",
+      expirationDate: info.expiresAt / 1000,
+    });
+    await saved.cookies.flushStore();
+    return info;
+  }
+  return async (command) => {
+    if (command === "zhihu-account-cancel") {
+      pending?.abort(Error("已取消知乎登录"));
+      return;
+    }
+    if (command === "zhihu-account-login") {
+      if (pending) throw Error("请先完成或取消当前登录");
+      pending = new AbortController();
+      const timer = setTimeout(
+        () => pending?.abort(Error("本次登录已超时，请重试")),
+        600000,
+      );
+      try {
+        return await browserLogin(
+          (url) => shell.openExternal(url),
+          redeem,
+          pending.signal,
+        );
+      } finally {
+        clearTimeout(timer);
+        pending = undefined;
+      }
+    }
+    if (command === "zhihu-account-logout") {
+      await saved.cookies.remove(origin, cookieName);
+      await saved.cookies.flushStore();
+      return { authorized: false };
+    }
+    const [current] = await saved.cookies.get({
+      url: origin,
+      name: cookieName,
+    });
+    if (!current) return { authorized: false };
+    try {
+      const res = await fetch(origin + "/auth/zhihu/session", {
         redirect: "error",
         signal: AbortSignal.timeout(10000),
-        headers: { Cookie: name + "=" + current.value },
+        headers: { Cookie: cookieName + "=" + current.value },
       });
-      if (!response.ok) throw Error();
-      const info = await response.json();
+      if (!res.ok) throw Error();
+      const info = await res.json();
       if (typeof info.authorized !== "boolean") throw Error();
       return info;
     } catch {
       throw Error("暂时无法核对知乎登录状态，请重试");
     }
-  }
-  async function login() {
-    if (pending) throw Error("知乎授权窗口已打开");
-    const partition = session.fromPartition("wenwen-login-" + randomUUID(), {
-      cache: false,
-    });
-    const win = new BrowserWindow({
-      parent,
-      modal: true,
-      width: 620,
-      height: 720,
-      autoHideMenuBar: true,
-      title: "登录知乎",
-      webPreferences: {
-        session: partition,
-        sandbox: true,
-        contextIsolation: true,
-        nodeIntegration: false,
-        devTools: false,
-        webviewTag: false,
-      },
-    });
-    pending = win;
-    const wc = win.webContents;
-    const proof = createRedirectProof(wc.id);
-    partition.setPermissionCheckHandler(() => false);
-    partition.setPermissionRequestHandler((_wc, _perm, done) => done(false));
-    partition.on("will-download", (event) => event.preventDefault());
-    wc.on("will-frame-navigate", (event) => {
-      if (!["https:", "about:"].includes(new URL(event.url).protocol))
-        event.preventDefault();
-      if (event.isMainFrame)
-        proof.navigate(
-          event.initiator === wc.mainFrame ? event.initiator.url : null,
-          event.url,
-        );
-    });
-    wc.setWindowOpenHandler(() => ({ action: "deny" }));
-    partition.webRequest.onBeforeRedirect(proof.redirect);
-    partition.webRequest.onBeforeSendHeaders(proof.headers);
-    partition.webRequest.onBeforeRequest((d, done) => {
-      if (d.resourceType !== "mainFrame") return done({});
-      const u = new URL(d.url);
-      const allowed =
-        u.protocol === "https:" &&
-        !u.username &&
-        !u.password &&
-        !u.port &&
-        (u.hostname === "zhihu.com" ||
-          u.hostname.endsWith(".zhihu.com") ||
-          [start, callback, finish].includes(endpoint(u.href)));
-      done({ cancel: !allowed });
-    });
-    const completed = Promise.withResolvers();
-    const timer = setTimeout(
-      () => completed.reject(Error("本次登录已超时，请重试")),
-      600000,
-    );
-    win.once("closed", () => completed.reject(Error("已取消知乎登录")));
-    wc.on("render-process-gone", () =>
-      completed.reject(Error("知乎授权窗口已关闭，请重试")),
-    );
-    wc.on("did-fail-load", (_e, code, _msg, _url, main) => {
-      if (main && code !== -3)
-        completed.reject(Error("知乎授权页面加载失败，请检查网络后重试"));
-    });
-    wc.on("did-navigate", (_e, href, httpStatus) => {
-      if (httpStatus >= 400)
-        return completed.reject(Error("知乎登录服务暂不可用，请稍后重试"));
-      if (endpoint(href) !== finish) return;
-      const result = new URL(href).searchParams.get("result");
-      if (result === "ok") completed.resolve();
-      else
-        completed.reject(
-          Error(
-            {
-              denied: "已取消知乎授权",
-              mismatch: "无法校验本次知乎回调，请重新登录",
-            }[result] || "知乎登录失败，请重新授权",
-          ),
-        );
-    });
-    void win.loadURL(start).catch((error) => {
-      if (error.code !== "ERR_ABORTED")
-        completed.reject(Error("无法打开知乎登录服务"));
-    });
-    try {
-      await completed.promise;
-      const [item] = await partition.cookies.get({ url: origin, name });
-      if (!item?.httpOnly || !item.secure || !item.expirationDate)
-        throw Error("未收到问问登录会话，请重新授权");
-      const info = await verify(item);
-      if (!info.authorized) throw Error("知乎登录会话无效，请重试");
-      await saved.cookies.set({
-        url: origin,
-        name,
-        value: item.value,
-        path: "/",
-        secure: true,
-        httpOnly: true,
-        sameSite: "lax",
-        expirationDate: item.expirationDate,
-      });
-      await saved.cookies.flushStore();
-      return info;
-    } finally {
-      clearTimeout(timer);
-      if (!win.isDestroyed()) win.destroy();
-      partition.webRequest.onBeforeRedirect(null);
-      partition.webRequest.onBeforeSendHeaders(null);
-      partition.webRequest.onBeforeRequest(null);
-      pending = undefined;
-      await partition.clearStorageData();
-    }
-  }
-  return async (command) => {
-    if (command === "zhihu-account-login") return login();
-    if (command === "zhihu-account-logout") {
-      if (pending) throw Error("请先关闭知乎授权窗口");
-      await saved.cookies.remove(origin, name);
-      await saved.cookies.flushStore();
-      return { authorized: false };
-    }
-    return status();
   };
 }
-module.exports = { createZhihuAccount, createRedirectProof };
+module.exports = { createZhihuAccount, browserLogin };

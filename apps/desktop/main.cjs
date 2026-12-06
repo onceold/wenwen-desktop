@@ -1117,6 +1117,7 @@ async function start() {
               throw Error("录音参数无效");
             voiceHost.outside(payload === true);
             break;
+          case "zhihu-account-cancel":
           case "zhihu-account-status":
           case "zhihu-account-login":
           case "zhihu-account-logout":
@@ -1521,6 +1522,7 @@ async function start() {
     if (
       [
         "zhihu-account-login",
+        "zhihu-account-cancel",
         "zhihu-account-status",
         "zhihu-account-logout",
         "zhihu-check",

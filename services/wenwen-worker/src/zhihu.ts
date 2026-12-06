@@ -3,7 +3,15 @@ const callback = origin + '/auth/callback';
 const cookieName = '__Host-wenwen-zhihu';
 const prefix = '/auth/zhihu/';
 const encoder = new TextEncoder();
-type Account = { kind: 'pending' | 'session'; value: string; expires: number; sessionId?: string };
+type Account = {
+	kind: 'pending' | 'session' | 'handoff';
+	value: string;
+	expires: number;
+	sessionId?: string;
+	device?: string;
+	port?: number;
+	sessionExpiry?: number;
+};
 type Config = { WENWEN_SESSION_KEY?: string; ZHIHU_OAUTH_APP_KEY?: string; ZHIHU_ACCESS_SECRET?: string };
 const headers = {
 	'Cache-Control': 'no-store',
@@ -73,11 +81,35 @@ export async function zhihu(request: Request, env: Config) {
 		if (request.headers.has('Origin') && request.headers.get('Origin') !== origin) return json({}, 403);
 		return new Response(null, { status: 204, headers: { ...headers, 'Set-Cookie': cookie('', 0) } });
 	}
+	if (path === prefix + 'redeem' && request.method === 'POST') {
+		const verifier = request.headers.get('Authorization')?.match(/^Bearer ([\w-]{43})$/)?.[1];
+		const grant = await readAccount(request, secret);
+		if (
+			!verifier ||
+			request.headers.has('Origin') ||
+			grant?.kind !== 'handoff' ||
+			!grant.sessionExpiry ||
+			grant.sessionExpiry <= Date.now() ||
+			base64(new Uint8Array(await crypto.subtle.digest('SHA-256', encoder.encode(verifier)))) !== grant.device
+		)
+			return json({}, 403);
+		const account: Account = { kind: 'session', value: grant.value, sessionId: grant.sessionId, expires: grant.sessionExpiry };
+		return Response.json(
+			{ authorized: true, name: account.value, expiresAt: account.expires },
+			{ headers: { ...headers, 'Set-Cookie': await issue(secret, account) } },
+		);
+	}
 	if (request.method !== 'GET') return json({}, 405);
 	if (path === prefix + 'start') {
 		const state = crypto.randomUUID();
 		const auth = new URL('https://openapi.zhihu.com/authorize');
 		auth.search = new URLSearchParams({ app_id: '1471', response_type: 'code', redirect_uri: callback, state }).toString();
+		const device = url.searchParams.get('device');
+		const port = Number(url.searchParams.get('port'));
+		if (device !== null || url.searchParams.has('port')) {
+			if (!device || !/^[\w-]{43}$/.test(device) || !Number.isInteger(port) || port < 1024 || port > 65535) return json({}, 400);
+			return redirect(auth.href, await issue(secret, { kind: 'pending', value: state, expires: Date.now() + 600000, device, port }));
+		}
 		return redirect(auth.href, await issue(secret, { kind: 'pending', value: state, expires: Date.now() + 600000 }));
 	}
 	const account = await readAccount(request, secret);
@@ -87,9 +119,21 @@ export async function zhihu(request: Request, env: Config) {
 		);
 	}
 	if (path !== '/auth/callback') return json({}, 404);
-	const finish = (result: keyof typeof messages, nextCookie?: string) => redirect(origin + prefix + 'result?result=' + result, nextCookie);
+	const desktop =
+		account?.kind === 'pending' && account.device && account.port ? 'http://127.0.0.1:' + account.port + '/return/' + account.device : '';
+	const finish = (result: keyof typeof messages, nextCookie?: string) =>
+		redirect(desktop ? desktop + '#error=' + result : origin + prefix + 'result?result=' + result, nextCookie);
 	// Electron supplies the fallback only for an observed main-frame HTTP redirect from the official authorize endpoint.
-	const state = url.searchParams.get('state') ?? request.headers.get('X-Wenwen-Redirect-State');
+	// Standard state is preferred. For state-less browser callbacks accept only a navigation
+	// referred by Zhihu's dedicated OAuth origin; arbitrary zhihu.com content is excluded.
+	const referrer = URL.canParse(request.headers.get('Referer') || '') ? new URL(request.headers.get('Referer')!) : null;
+	const providerReturn =
+		desktop &&
+		referrer?.origin === 'https://openapi.zhihu.com' &&
+		request.headers.get('Sec-Fetch-Mode') === 'navigate' &&
+		request.headers.get('Sec-Fetch-Dest') === 'document';
+	const state =
+		url.searchParams.get('state') ?? (desktop ? (providerReturn ? account?.value : null) : request.headers.get('X-Wenwen-Redirect-State'));
 	if (account?.kind !== 'pending' || !state || state !== account.value) return finish('mismatch');
 	const code = url.searchParams.get('authorization_code') || url.searchParams.get('code');
 	if (!code || code.length > 4096 || url.searchParams.has('error')) return finish('denied', cookie('', 0));
@@ -134,6 +178,17 @@ export async function zhihu(request: Request, env: Config) {
 			} catch {
 				/* A nickname is optional for login. */
 			}
+		}
+		if (desktop) {
+			const grant = await issue(secret, {
+				kind: 'handoff',
+				value: name,
+				device: account.device,
+				sessionId: crypto.randomUUID(),
+				sessionExpiry: expires,
+				expires: Math.min(expires, Date.now() + 90000),
+			});
+			return redirect(desktop + '#ticket=' + grant.slice(cookieName.length + 1, grant.indexOf(';')), cookie('', 0));
 		}
 		return finish('ok', await issue(secret, { kind: 'session', value: name, sessionId: crypto.randomUUID(), expires }));
 	} catch {
